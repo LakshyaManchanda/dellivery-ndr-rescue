@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ndr-rescue
+    runtime: docker
+    plan: free            # see "Deployment" in README.md for what changes on a paid plan
+    region: singapore
+    healthCheckPath: /healthz
+    numInstances: 1
+    envVars:
+      - key: EVAL_HOOKS
+        value: "1"
+      - key: AUTO_OUTREACH
+        value: "0"
+      - key: OPS_PASSWORD
+        generateValue: true
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: TMS_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
