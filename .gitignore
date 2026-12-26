@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*.db
+*.db-*
+.pytest_cache/
+pack/
+.vercel/
+
+# Files from the client pack. They stay on our machines and are not published.
+data/
+docs/client_brief.md
+docs/kickoff_transcript.md
+docs/pack_README.md
