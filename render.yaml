@@ -2,15 +2,25 @@ services:
   - type: web
     name: ndr-rescue
     runtime: docker
-    plan: free            # see "Deployment" in README.md for what changes on a paid plan
+    # The free plan sleeps when idle and loses its database on restart. While judging or a pilot is open, use
+    # `plan: starter` and uncomment the disk and DB_PATH below. Both cost money.
+    plan: free
+    # disk:
+    #   name: data
+    #   mountPath: /data
+    #   sizeGB: 1
     region: singapore
     healthCheckPath: /healthz
     numInstances: 1
     envVars:
       - key: EVAL_HOOKS
         value: "1"
-      - key: AUTO_OUTREACH
-        value: "0"
+      # - key: DB_PATH
+      #   value: /data/ndr.db
+      - key: AUTO_OUTREACH        # contacts customers from the sandbox feed without a person starting it
+        value: "1"
+      - key: OUTREACH_MAX         # a trial batch only
+        value: "5"
       - key: OPS_PASSWORD
         generateValue: true
       - key: DEMO_PASSWORD        # public demo: shown on the front page, replaces OPS_PASSWORD, loads sample cases. Remove for real use
@@ -20,6 +30,8 @@ services:
       - key: WEBHOOK_SECRET
         generateValue: true
       - key: TMS_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN   # optional, from @BotFather
         sync: false
       - key: GROQ_API_KEY         # optional, free plan
         sync: false
