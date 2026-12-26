@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dellivery missed parcels</title><meta name="description" content="When a parcel doesn't make it to the door, we ask the customer what would work, in their language, and book it.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400..800&family=Anek+Latin:wght@400..800&family=Anek+Tamil:wght@400..800&display=swap">
+<link rel="stylesheet" href="/static/base.css">
+<style>
+html{scroll-behavior:smooth}.in{max-width:1180px;margin:auto;padding-inline:max(20px,4vw)}section{padding-block:clamp(48px,7vw,96px)}h2{font-size:clamp(30px,4.4vw,48px);max-width:20ch}.lead{font-size:clamp(18px,2vw,21px);max-width:54ch;margin-top:14px}
+#hero{background:var(--wall);color:var(--on-wall);padding:0;overflow:hidden}#hero .top{display:flex;justify-content:space-between;align-items:center;padding-block:14px}#hero .top b{font-size:23px}#hero .top a{color:inherit;font-weight:600;padding:10px 0}
+#hero .two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:end;gap:24px}#hero h1{font-size:clamp(38px,6vw,74px);line-height:1;letter-spacing:-.015em}#hero .copy{align-self:center;padding-block:32px 56px;position:relative;z-index:1}#hero .btn{margin-top:26px;background:#17212e;border-color:#17212e;color:#fff;font-size:18px;padding:10px 22px}
+#hero .pic{height:clamp(300px,46vw,560px)}
+.why{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 20px;padding:16px 0;border-top:1px solid var(--line);align-items:baseline}.why b{font-size:32px;font-variant-numeric:tabular-nums;line-height:1}.why q{font-size:clamp(19px,2.2vw,25px);font-weight:600;quotes:none;line-height:1.2}.why span{grid-column:2;color:var(--mute)}.why div{grid-column:2;height:8px;border-radius:4px;background:var(--soft);margin-top:4px}.why i{display:block;height:100%;border-radius:4px;background:var(--act)}.why.no i{background:#eba823}.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,72px)}
+#try{background:#12527a;color:#fff}#try .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}#try .btn{background:transparent;color:#fff;border-color:#ffffff66}#try .btn[aria-pressed=true]{background:#f7b52c;border-color:#f7b52c;color:#17212e}
+#talk{background:var(--bg);color:var(--ink);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:9px;height:560px;overflow-y:auto}
+.vow{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:28px 40px;margin-top:34px}.vow h3{font-size:22px;margin-bottom:6px}
+#end{background:var(--soft)}footer{color:var(--mute);font-size:15px;padding-block:24px}
+@media(max-width:800px){#hero .two,.split{grid-template-columns:minmax(0,1fr)}#hero .copy{padding-block:18px 0}#talk{height:500px}}
+</style></head><body>
+<div id="hero" data-door="missed"><div class="in"><div class="top"><b>Dellivery</b><a href="/ops">Open the desk</a></div><div class="two"><div class="copy"><h1>Most missed parcels are still wanted</h1><p class="lead">Someone was at work, or the lane had no name, or the cash wasn't at home. So we ask what would work, in their own language, and come back then.</p><a class="btn" href="#try">See how we ask</a></div><div class="pic" data-draw="door"></div></div></div></div>
+<section><div class="in split"><div><h2>What was happening at the door</h2><p class="lead">We read 2,000 failed cash-on-delivery orders. Only 13% were refused. The rest met an ordinary day.</p></div><div id="whys"></div></div></section>
+<section id="try"><div class="in split"><div><h2>A short chat, not a phone queue</h2><p class="lead">Pick what went wrong and a language. The replies are the ones our agent really sends. Meera and her order are made up.</p><div class="pick" id="reasons" role="group" aria-label="What went wrong"></div><div class="pick" id="langs" role="group" aria-label="Language"></div></div><div id="talk" aria-live="polite"></div></div></section>
+<section><div class="in"><h2>What we hold ourselves to</h2><div class="vow">
+<div><h3>We believe you first</h3><p>If you say no one came, we say sorry, write it down for the team and find a new time. You don't have to prove it.</p></div>
+<div><h3>Nothing changes without your yes</h3><p>You see the exact day, time or address before we save it.</p></div>
+<div><h3>One reminder, then quiet</h3><p>We remind you once. If you write STOP, we stop.</p></div>
+<div><h3>We never ask for an OTP</h3><p>Or a PIN, or a card number. A message that does is not from us.</p></div>
+<div><h3>No is a fine answer</h3><p>If you don't want the order, we arrange the return without an argument.</p></div>
+<div><h3>A person is one message away</h3><p>Ask for one and our desk takes over. They have already read the chat.</p></div></div></div></section>
+<section id="end"><div class="in"><h2>For the people on the desk</h2><p class="lead">The agent handles the everyday fixes. The desk sees who is waiting for a person, why, and what to do next.</p><a class="btn p" href="/ops" style="margin-top:22px">Open the desk</a></div></section>
+<footer class="in">A pilot on a test system. The percentages come from the 2,000 sample delivery reports supplied for the pilot. No real customer is shown here.</footer>
+<script src="/static/door.js"></script><script>
+{const $=i=>document.getElementById(i),h=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+setTimeout(()=>$('hero').dataset.door='open',900);
+const R=[[38,'I was there. My phone never rang.','Could not be reached','CUSTOMER_NOT_REACHABLE'],[23,'Turn left at the temple, everyone knows it.','Address not found','ADDRESS_ISSUE'],[14,'Can you come on Friday instead?','Asked for later','FUTURE_DELIVERY_REQUESTED'],[13,"I don't need it any more.",'Refused at the door','CUSTOMER_REFUSED'],[12,'I had ₹200 at home, not ₹649.','Cash not ready','COD_NOT_READY']];
+for(const[n,q,l,k]of R){const i=h('i');i.style.width=n/38*100+'%';$('whys').append(h('div',{className:'why'+(k==='CUSTOMER_REFUSED'?' no':'')},h('b',{textContent:n+'%'}),h('q',{textContent:q}),h('span',{textContent:l}),h('div',{},i)))}
+$('whys').append(h('p',{style:'color:var(--mute);font-size:15px;margin-top:10px',textContent:'The words are ours, written to show what each reason can mean.'}));
+let reason=R[0][3],lang='en',run=0;const wait=ms=>new Promise(r=>setTimeout(r,ms)),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const LG=[['en','English'],['hi','हिन्दी'],['ta','தமிழ்'],['hinglish','Hinglish']];
+function picks(){$('reasons').replaceChildren(...R.map(([,,l,k])=>{const b=h('button',{className:'btn',textContent:l,onclick:()=>{reason=k;play()}});b.ariaPressed=String(k===reason);return b}));$('langs').replaceChildren(...LG.map(([k,l])=>{const b=h('button',{className:'btn',textContent:l,lang:k==='hinglish'?'hi-Latn':k,onclick:()=>{lang=k;play()}});b.ariaPressed=String(k===lang);return b}))}
+async function play(slow=true){const id=++run,T=$('talk');picks();let d;try{const r=await fetch(`/api/preview?reason=${reason}&lang=${lang}`);if(!r.ok)throw 0;d=await r.json()}catch{if(id===run)T.replaceChildren(h('p',{textContent:'The example did not load. Pick another one to try again.'}));return}
+if(id!==run)return;T.replaceChildren();for(const m of d.messages){if(slow&&!still&&T.childElementCount){const dots=h('div',{className:'bub dots '+m.sender},h('i'),h('i'),h('i'));T.append(dots);T.scrollTo({top:1e6,behavior:'smooth'});await wait(m.sender==='agent'?1000:700);if(id!==run)return;dots.remove()}T.append(h('div',{className:'bub rise '+m.sender,textContent:m.text}));T.scrollTo({top:slow?1e6:0,behavior:'smooth'})}}
+play(false);const io=new IntersectionObserver(e=>{if(e[0].isIntersecting){io.disconnect();play()}},{threshold:.4});io.observe($('talk'))}
+</script></body></html>

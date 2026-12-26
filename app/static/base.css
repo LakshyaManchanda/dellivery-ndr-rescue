@@ -1,0 +1,34 @@
+/* Marigold wall, blue door, white paper. On the desk, marigold means one thing: a customer is waiting for a person. */
+:root{color-scheme:light dark;
+--wall:light-dark(#f7b52c,#eba823);--on-wall:#17212e;--door:#12527a;--door-in:#0d3f5f;--frame:#fff;--ground:light-dark(#d98f1b,#cb8518);
+--bg:light-dark(#fff,#101820);--soft:light-dark(#f3f4f2,#19232d);--ink:light-dark(#17212e,#eef1f3);--mute:light-dark(#556070,#a4b0bc);--line:light-dark(#dcdfe2,#2d3944);
+--act:light-dark(#12527a,#8cc8ee);--on-act:light-dark(#fff,#0b1c29);--mine:light-dark(#dcebf5,#1c3f58);
+--wait:light-dark(#ffe3a3,#4d3807);--on-wait:light-dark(#4a3200,#ffdc8f);--good:light-dark(#1f6b41,#86d2a4);--bad:light-dark(#a32d20,#ff9f92);
+--font:"Anek Latin","Anek Devanagari","Anek Tamil",system-ui,"Noto Sans Devanagari","Noto Sans Tamil",sans-serif}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{font:17px/1.45 var(--font);background:var(--bg);color:var(--ink);overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.1;font-weight:700;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}a{color:var(--act)}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.btn{min-height:46px;padding:8px 18px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s,background .15s,border-color .15s}
+.btn:hover{border-color:var(--act)}.btn:active{transform:scale(.97)}.btn.p{background:var(--act);border-color:var(--act);color:var(--on-act)}.btn:disabled{opacity:.5;cursor:default}
+.link{background:none;border:0;padding:8px 0;min-height:40px;text-decoration:underline;text-underline-offset:3px;color:var(--mute);font-size:15px}
+.bub{max-width:86%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);align-self:flex-start;border-bottom-left-radius:4px}
+.bub.customer{background:var(--mine);align-self:flex-end;border-radius:16px 16px 4px 16px}.bub.desk{background:var(--wait);color:var(--on-wait)}
+.bub small{display:block;margin-top:3px;font-size:13px;opacity:.75}
+.dots{display:inline-flex;gap:5px;padding:16px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:dot 1.1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,60%,100%{transform:none;opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.rise{animation:rise .28s ease-out}
+
+/* The door. data-door on any ancestor: missed | open | return | quiet */
+.door{display:block;width:100%;height:100%;overflow:visible}
+.door .leaf{transform-box:fill-box;transform-origin:0 50%;transition:transform .9s cubic-bezier(.3,.9,.3,1)}
+.door .slip,.door .box,.door .glow{transition:opacity .5s .2s,transform .7s cubic-bezier(.3,1.3,.5,1) .25s}
+.door .box{opacity:0;transform:translateX(-90px)}.door .glow{opacity:0}.door .petal{opacity:0;transform-box:fill-box;transform-origin:center}
+[data-door=open] .leaf{transform:scaleX(.26)}[data-door=open] .slip{opacity:0;transform:translateY(20px)}[data-door=open] .box{opacity:1;transform:none}[data-door=open] .glow{opacity:1}
+[data-door=return] .slip,[data-door=quiet] .slip{opacity:0}[data-door=return] .box{opacity:1;transform:translateX(-118px)}
+[data-door=open] .petal{animation:fall 2.6s ease-in both}
+@keyframes fall{0%{opacity:0;transform:translate(0,0) rotate(0)}12%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(var(--dx),170px) rotate(260deg)}}
+.door .toran{transform-origin:50% 0;transform-box:fill-box;animation:sway 5s ease-in-out infinite}@keyframes sway{50%{transform:skewX(1.6deg)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

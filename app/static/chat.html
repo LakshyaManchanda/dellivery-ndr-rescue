@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>Your Dellivery order</title><meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400..800&family=Anek+Latin:wght@400..800&family=Anek+Tamil:wght@400..800&display=swap">
+<link rel="stylesheet" href="/static/base.css">
+<style>
+html,body{height:100%}main{height:100dvh;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;background:var(--wall);color:var(--on-wall);z-index:1}#bar b{font-size:21px}
+#lang{background:transparent;border:1.5px solid color-mix(in srgb,var(--on-wall) 45%,transparent);border-radius:9px;min-height:44px;padding:4px 10px;font-weight:600}#lang option{background:var(--bg);color:var(--ink)}
+#scene{background:var(--wall);color:var(--on-wall);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:end;overflow:hidden;flex:none}
+#scene .say{padding:14px 0 18px 16px;align-self:center}#scene .say{position:relative;z-index:1}#scene h1{font-size:clamp(24px,7vw,31px)}#scene p{margin-top:8px;font-size:16px}#scene .pic{height:178px}
+#chat{flex:1;min-height:0;display:flex;flex-direction:column}
+#roll{flex:1;overflow-y:auto;overscroll-behavior:contain}
+#log{padding:14px 16px;display:flex;flex-direction:column;gap:9px}
+.hear{display:block;background:none;border:0;padding:6px 0 0;min-height:36px;color:var(--act);font-weight:600;font-size:15px}
+#safe{font-size:14px;color:var(--mute);padding:10px 16px 0}
+#tray{padding:6px 16px 16px}#tray:empty{display:none}
+#tray h2{font-size:18px;margin-bottom:8px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.two .btn,.three .btn{padding:6px 8px;line-height:1.2}.day[aria-pressed=true]{background:var(--mine);border-color:var(--act)}
+.more{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}.sum{font-size:18px;font-weight:600;margin-bottom:12px;overflow-wrap:anywhere}
+#tray label{display:block;font-size:15px;color:var(--mute);margin-bottom:8px}#tray label input{display:block;width:100%;color:var(--ink)}
+input{border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 14px;min-height:48px;font-size:17px}
+#ticket{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;background:var(--wall);color:var(--on-wall);border-radius:14px;overflow:hidden;margin-bottom:8px}#ticket .pic{height:104px}#ticket h2{margin:0;padding:12px 14px 12px 0;font-size:20px}
+form#f{display:flex;gap:8px;padding:10px 16px 2px;border-top:1px solid var(--line)}#f input{flex:1}
+#foot{display:flex;justify-content:space-between;gap:12px;padding:0 16px max(6px,env(safe-area-inset-bottom))}#note{font-size:15px;color:var(--bad);align-self:center}
+@media(min-width:900px){main{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(420px,560px)}#bar{padding:16px 32px}#lang{grid-area:auto}
+#scene{grid-area:2/1;grid-template:1fr auto/1fr;align-items:end;padding:0}#scene .say{padding:24px 40px;align-self:end;order:-1}#scene h1{font-size:clamp(36px,4vw,54px);max-width:14ch}#scene p{font-size:20px}#scene .pic{height:min(56vh,520px)}
+#chat{grid-area:1/2/3/3}#log{padding:24px}#tray,form#f,#foot,#safe{padding-inline:24px}#ticket{display:none}}
+@media(max-height:620px) and (max-width:899px){#scene .pic{height:120px}}
+</style></head><body><main id="app" data-door="missed">
+<div id="bar"><b>Dellivery</b><select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option><option value="hinglish">Hinglish</option></select></div>
+<section id="scene"><div class="say"><h1 id="h"></h1><p id="order"></p></div><div class="pic" data-draw="door"></div></section>
+<section id="chat"><div id="roll"><p id="safe"></p><div id="log" role="log" aria-live="polite"></div><div id="tray"></div></div>
+<form id="f"><input id="t" maxlength="2000" autocomplete="off" enterkeyhint="send"><button class="btn p" id="go"></button></form>
+<div id="foot"><button class="link" id="stop" type="button"></button><span id="note" role="status"></span></div></section></main>
+<script src="/static/door.js"></script><script>
+{const $=i=>document.getElementById(i),url='/api/chat/'+location.pathname.split('/').pop(),wide=matchMedia('(min-width:900px)');
+let last=0,v=null,traySig='',day=null,sending=false,pulling=null,first=true;
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.filter(x=>x!=null&&x!==false));return e};
+const btn=(text,fn,cls='btn')=>el('button',{type:'button',className:cls,textContent:text,onclick:fn});
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(_,k)=>o[k]??'');
+// On phones the scene scrolls away with the messages; on wide screens it is the left half.
+const place=()=>wide.matches?$('app').insertBefore($('scene'),$('chat')):$('roll').prepend($('scene'));place();wide.onchange=place;
+
+// Read aloud, only with a voice that lives on this phone, so nothing is sent to a speech service.
+const voice=l=>{const p={en:'en',hinglish:'en-IN',hi:'hi',ta:'ta'}[l];return window.speechSynthesis?.getVoices().find(x=>x.localService&&x.lang.replace('_','-').startsWith(p))};
+const speak=(t,l)=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.voice=voice(l);u.lang=u.voice.lang;u.rate=.92;speechSynthesis.speak(u)};
+
+function bubble(m){const b=el('div',{className:'bub '+(first?'':'rise ')+m.sender});
+for(const p of m.text.split(/(https:\/\/[^\s]+)/))b.append(m.sender!=='customer'&&p.startsWith('https://')?el('a',{href:p,textContent:p,rel:'noopener noreferrer',target:'_blank'}):p);
+const at=new Date(m.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});b.append(el('small',{textContent:m.sender==='desk'?v.ui.team+', '+at:at}));
+if(m.sender!=='customer'&&voice(v.lang)){const l=v.lang;b.append(btn(v.ui.listen,()=>speak(m.text,l),'hear'))}return b}
+const typing=on=>{$('dots')?.remove();if(on)$('log').append(el('div',{id:'dots',className:'bub dots',role:'status',ariaLabel:v.ui.typing},el('i'),el('i'),el('i')))};
+// If the first choices start below the fold, bring their beginning into view.
+const peek=()=>{const r=$('roll'),y=$('tray').getBoundingClientRect().top-r.getBoundingClientRect().bottom+Math.min(210,$('tray').offsetHeight);if(!r.scrollTop&&y>0)r.scrollTo({top:y,behavior:'smooth'})};
+const bottom=()=>{$('roll').scrollTo({top:$('roll').scrollHeight,behavior:first?'auto':'smooth'})};
+
+async function read(){const r=await fetch(url+'?after='+last);if(!r.ok)throw 0;v=await r.json();const u=v.ui,n=v.messages.length;
+document.documentElement.lang=v.lang==='hinglish'?'hi-Latn':v.lang;$('lang').value=v.lang;for(const o of $('lang').options)o.hidden=!v.languages.includes(o.value);$('lang').ariaLabel=u.language;
+const d=v.delivery,quiet=v.status==='opted_out',confirming=v.choices.kind==='confirm';
+$('app').dataset.door=quiet?'quiet':d.id==='booked'?'open':d.id==='return'?'return':'missed';
+$('h').textContent=fill(quiet?u.h_stopped:v.status==='human'?u.h_human:confirming?u.h_confirm:d.id==='booked'?u.h_booked:d.id==='return'?u.h_return:v.status==='needs_human'?u.h_team:u.h_open,{...d,brand:v.brand});
+$('order').textContent=`${v.item}, ${v.brand}. `+fill(v.prepaid?u.paid:u.cod,v);
+$('safe').textContent=u.safe;$('t').placeholder=u.type;$('t').ariaLabel=u.type;$('go').textContent=u.send;$('stop').textContent=u.stop;$('stop').hidden=quiet;$('f').hidden=quiet;
+if(n){document.querySelector('.pending')?.remove();typing(false);for(const m of v.messages){$('log').append(bubble(m));last=m.id}}
+if(sending)typing(true);tray();if(n&&!(first&&n===1))bottom();else if(first)setTimeout(peek,900);first=false;if($('note').dataset.net){$('note').textContent='';delete $('note').dataset.net}}
+const pull=()=>pulling??=read().catch(()=>{if(v){$('note').textContent=v.ui.offline;$('note').dataset.net=1}}).finally(()=>pulling=null);
+
+async function send(text){if(sending||!text)return;sending=true;$('go').disabled=true;$('note').textContent='';$('tray').inert=true;await pulling;
+$('log').append(el('div',{className:'bub customer rise pending',textContent:text}));typing(true);bottom();let ok=false;
+try{ok=(await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})})).ok}catch{}
+sending=false;$('go').disabled=false;$('tray').inert=false;traySig='';await pulling;
+if(!ok){document.querySelector('.pending')?.remove();typing(false);$('note').textContent=v.ui.unsent;$('t').value=text}await pull();typing(false)}
+
+function tray(){const c=v.choices,u=v.ui,sig=JSON.stringify([c,v.lang,v.status,v.delivery,sending]);if(sig===traySig)return;traySig=sig;const out=[];
+const more=(...x)=>el('div',{className:'more'},...x);
+if(sending||v.status==='human'||v.status==='opted_out'){$('tray').replaceChildren();return}
+if(!c.kind&&v.delivery.id==='booked'){const p=el('div',{className:'pic'});p.innerHTML=doorSVG();const t=el('div',{id:'ticket',className:'rise'},p,el('h2',{textContent:fill(u.h_booked,v.delivery)}));t.dataset.door='missed';out.push(t);setTimeout(()=>t.dataset.door='open',350)}
+if(c.kind==='when'){day=c.days.some(d=>d.date===day)?day:c.picked||null;const slots=el('div',{}),days=el('div',{className:'two'});
+const show=()=>{for(const b of days.children)b.ariaPressed=String(b.dataset.d===day);const d=c.days.find(d=>d.date===day);
+slots.replaceChildren(...(d?[el('h2',{textContent:u.pick_slot,style:'margin-top:14px'}),el('div',{className:'three rise'},...d.slots.map(s=>btn(s.label,()=>send(`${d.label}, ${s.label}`),'btn p')))]:[]));if(d)slots.scrollIntoView({block:'nearest'})};
+days.append(...c.days.map(d=>{const b=btn(d.label,()=>{day=d.date;show()},'btn day');b.dataset.d=d.date;return b}));out.push(el('h2',{textContent:u.pick_day}),days,slots);show()}
+if(c.kind==='address'){const form=el('form',{onsubmit:e=>{e.preventDefault();const g=k=>form.elements[k]?.value.trim();send([g('line1'),g('landmark')&&u.near+' '+g('landmark'),g('pincode')].filter(Boolean).join(', '))}},
+...c.fields.map(k=>el('label',{},u[k],el('input',{name:k,required:true,maxLength:k==='pincode'?6:160,autocomplete:k==='pincode'?'postal-code':k==='line1'?'street-address':'off',...(k==='pincode'?{inputMode:'numeric',pattern:'[1-9][0-9]{5}',title:u.pincode}:{})}))),el('button',{className:'btn p',textContent:u.send_address}));out.push(form);
+// The point goes into the chat as an ordinary Maps link. It is read only on this tap.
+if(navigator.geolocation)out.push(more(btn(u.locate,()=>navigator.geolocation.getCurrentPosition(p=>send(`https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`),()=>$('note').textContent=u.no_location,{enableHighAccuracy:true,timeout:15000}),'link')))}
+if(c.kind==='pay')out.push(el('div',{className:'two'},btn(u.online,()=>send(u.say_online),'btn p'),btn(u.cash,()=>send(u.say_cash))));
+if(c.kind==='confirm')out.push(el('p',{className:'sum',textContent:c.summary.charAt(0).toUpperCase()+c.summary.slice(1)}),el('div',{className:'two'},btn(c.is_return?u.yes_return:u.yes,()=>send(c.is_return?u.say_yes_return:u.say_yes),'btn p'),btn(c.is_return?u.no_return:u.no,()=>send(c.is_return?u.say_no_return:u.say_no))));
+if(c.kind&&c.kind!=='confirm'&&c.kind!=='closed')out.push(more(!c.disputed&&v.delivery.id==='open'&&btn(u.nobody,()=>send(u.say_nobody),'link'),c.return&&btn(u.nowant,()=>send(u.say_nowant),'link'),v.status!=='needs_human'&&btn(u.person,()=>send(u.say_person),'link')));
+$('tray').replaceChildren(...out)}
+
+$('f').onsubmit=e=>{e.preventDefault();const t=$('t').value.trim();if(t&&!sending){$('t').value='';send(t)}};
+$('lang').onchange=async()=>{speechSynthesis?.cancel();try{await fetch(url+'/language',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lang:$('lang').value})})}catch{}await pulling;pull()};
+$('stop').onclick=()=>{traySig='';$('tray').replaceChildren(el('h2',{textContent:v.ui.stop_sure}),el('div',{className:'two'},btn(v.ui.stop,()=>send('STOP'),'btn p'),btn(v.ui.keep,()=>{traySig='';tray()})));traySig=JSON.stringify([v.choices,v.lang,v.status,v.delivery,sending]);bottom()};
+pull();setInterval(pull,3000)}
+</script></body></html>
