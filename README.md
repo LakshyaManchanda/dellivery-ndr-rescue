@@ -118,7 +118,7 @@ flowchart TD
 ### Main design decisions
 
 * **Reading and deciding are separate.** The reader only extracts what a message says. Plain code picks the action, and replies come from templates, so no reply can invent a promise.
-* **The language model is optional.** Without a key, the rule-based parser reads everything. With a key, both read the message and their results are combined. If the model fails or is slow, the parser's result is used.
+* **The language model is optional and free to run.** The rule-based parser reads every message. When it is unsure, and a key is set, an open model on Groq's free plan is asked too, then one on OpenRouter. On the sample conversations that is about 3 messages in 100, which suits free plans that allow around 100 requests a day. If a service is slow, down or over its limit, the parser's result is used and the service is left alone for a while. A return is never confirmed on the model's word alone.
 * **Polling is the source of truth.** The webhook only makes intake faster, because the TMS can drop events.
 * **An address fix is not the end.** The TMS keeps the case open until a visit is booked, so the chat goes on to ask for a slot.
 * **One process, SQLite, and pages with no build step.** This is easy to run and review, and enough for a pilot.
@@ -190,7 +190,8 @@ The main settings are below. [.env.example](.env.example) and [app/config.py](ap
 | `REMINDER_AFTER_MIN` | 60 | Wait before the single reminder |
 | `HANDOFF_AFTER_MIN` | 60 | Wait after the reminder before the desk gets the case |
 | `QUIET_FROM`, `QUIET_TO` | 21, 9 | Quiet hours, IST |
-| `ANTHROPIC_API_KEY` | none | Turns on the optional language model |
+| `GROQ_API_KEY`, `OPENROUTER_API_KEY` | none | Turns on the optional language model, tried in this order |
+| `LLM_ALWAYS` | off | Asks the model about every message, not only when the parser is unsure |
 | `WA_MESSAGE_INR`, `DESK_CASE_INR` | 0.15, 8 | Assumed prices used for cost per rescue |
 
 Brand settings are in [app/brands.json](app/brands.json). A brand that is not listed uses `default`.
@@ -232,7 +233,7 @@ Results on 26 December 2026, with the rule-based parser only:
 
 | Check | Result |
 |---|---|
-| Automated tests | 291 of 291 passed |
+| Automated tests | 324 of 324 passed |
 | Sample conversations | 300 of 300 correct, no double writes |
 | Sample conversations with 15% errors and 30% lost replies | 300 of 300 correct, no double writes |
 | 112 new messages with typos, short forms and complaints | About 86 correct at first sight, judged by hand |
@@ -243,7 +244,7 @@ Results on 26 December 2026, with the rule-based parser only:
 
 * The parser was written with the 300 samples in view. The 112 new messages are the better guide: expect roughly three to four in five to be understood the first time. We then fixed the misses and added many of them as tests.
 * On 26 December the sandbox returned a server error for every write, so the latest version still needs a full run against it.
-* The language model path is tested with a stand-in, not with live calls.
+* The language model path is tested with a stand-in, not with live answers. It helps only when the parser knows it is unsure, not when the parser is confident and wrong.
 * The cost covers messages, desk time and model use. It does not cover hosting.
 
 ## Deployment
@@ -276,10 +277,19 @@ tests/          automated tests
 | [Design](docs/design.md) | Who uses it, and the reasons behind colours, words and layout |
 | [Walkthrough](docs/walkthrough.md) | Handling a wrong booking, and what to measure in week 1 |
 
+## Compared with what is on the market
+
+[Delhivery's SmartNDR](https://help.delhivery.com/docs/smartndr) is the closest product. It reads WhatsApp replies for 90 minutes, then makes up to three automated calls in English or Hindi. It also checks the location and call recording of each attempt, and accepts a cancellation only with an OTP. Its clients report a 6 to 10% reduction in cash on delivery returns.
+
+* **What this project adds:** Tamil and Hinglish, address correction in the chat, a case file for every visit the customer disputes, and a clear answer to "is this a scam?".
+* **What it does not have:** calls for people who do not read messages, courier location data, and OTP proof for a return.
+* **What this means for the target:** taking returns from 31% to below 24% is a much bigger drop than that report. Expect to need calls and better first attempts as well as chat.
+
 ## Known gaps
 
 * The chat runs on the web. Real WhatsApp needs customer opt-in from the brands, approved templates, and free text only within 24 hours of the customer's last message.
-* There are no voice calls.
+* There are no voice calls, and voice notes are not read.
+* A customer who is away for more than three days, wants to collect the parcel or wants an exchange goes to the desk, because the TMS cannot book any of these.
 * Native speakers have not yet checked the Hindi and Tamil wording.
 * The feed does not name the courier hub, so disputes are grouped by city.
 * The request for proof of a visit is copied and sent by a person, because the TMS has no call for it.
