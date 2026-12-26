@@ -236,7 +236,7 @@ python scripts/live_check.py http://localhost:8000   # a running app and the rea
 
 The tests use a fake TMS that copies the behaviour we found in the real one. `eval.py` needs `sample_conversations.jsonl` from the client pack in a `data` folder. We do not publish the client's files.
 
-Results on 26 December 2026, with the rule-based parser only:
+Results on 26 and 27 December 2026, with the rule-based parser only:
 
 | Check | Result |
 |---|---|
@@ -244,13 +244,13 @@ Results on 26 December 2026, with the rule-based parser only:
 | Sample conversations | 300 of 300 correct, no double writes |
 | Sample conversations with 15% errors and 30% lost replies | 300 of 300 correct, no double writes |
 | 112 new messages with typos, short forms and complaints | About 86 correct at first sight, judged by hand |
-| Real sandbox | 10 of 10 on 23 December, before the latest changes |
+| Real sandbox, through the live site | 10 of 10 on 27 December |
 | Cost per rescue on the samples | ₹3.00 at the assumed prices |
 
 **How to read these numbers**
 
 * The parser was written with the 300 samples in view. The 112 new messages are the better guide: expect roughly three to four in five to be understood the first time. We then fixed the misses and added many of them as tests.
-* On 26 December the sandbox returned a server error for every write, so the latest version still needs a full run against it.
+* The sandbox was down for writes on 26 December. When it came back on 27 December, the live site passed all ten conversations, each checked against the TMS record. The slowest reply took 0.5 seconds.
 * The language model path is tested with a stand-in, not with live answers. It helps only when the parser knows it is unsure, not when the parser is confident and wrong.
 * The cost covers messages, desk time and model use. It does not cover hosting.
 
