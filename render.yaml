@@ -13,6 +13,8 @@ services:
         value: "0"
       - key: OPS_PASSWORD
         generateValue: true
+      - key: DEMO_PASSWORD        # public demo: shown on the front page, replaces OPS_PASSWORD, loads sample cases. Remove for real use
+        value: "1234"
       - key: WEBHOOK_SECRET
         generateValue: true
       - key: TMS_API_KEY

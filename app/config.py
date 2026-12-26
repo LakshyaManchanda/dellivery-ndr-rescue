@@ -24,6 +24,8 @@ PUBLIC_URL = os.environ.get("PUBLIC_URL", os.environ.get("RENDER_EXTERNAL_URL", 
 EVAL_HOOKS = _bool("EVAL_HOOKS")
 OPS_USER = os.environ.get("OPS_USER", "ops")
 OPS_PASSWORD = os.environ.get("OPS_PASSWORD", "")
+# Public demo only: shown on the front page, used in place of OPS_PASSWORD, and fills the desk with sample cases.
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "").strip()
 WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "")
 
 AUTO_OUTREACH = _bool("AUTO_OUTREACH")

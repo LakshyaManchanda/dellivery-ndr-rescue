@@ -11,7 +11,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, preview, privacy
+from . import config, demo, preview, privacy
 from .service import Conflict, NotFound, Service
 from .tms import TMSRejected, TMSUnavailable
 
@@ -51,11 +51,13 @@ class TestNdrIn(BaseModel):
 
 def create_app(service=None, eval_hooks=None, background=True):
     privacy.setup_logging()
-    password = config.OPS_PASSWORD or secrets.token_urlsafe(9)
+    password = config.DEMO_PASSWORD or config.OPS_PASSWORD or secrets.token_urlsafe(9)
 
     @asynccontextmanager
     async def lifespan(app):
-        if not config.OPS_PASSWORD:
+        if config.DEMO_PASSWORD:
+            demo.load_safely(app.state.svc)
+        elif not config.OPS_PASSWORD:
             print(f"OPS_PASSWORD is not set. Console login for this run: {config.OPS_USER} / {password}", flush=True)
         if background:
             threading.Thread(target=app.state.svc.background, daemon=True).start()
@@ -111,6 +113,11 @@ def create_app(service=None, eval_hooks=None, background=True):
     @app.get("/")
     def home():
         return FileResponse(STATIC / "home.html", headers=PAGE)
+
+    @app.get("/api/desk-login")
+    def desk_login():
+        """The front page shows this login on the public demo. A real deployment has no DEMO_PASSWORD and shows nothing."""
+        return {"user": config.OPS_USER, "password": config.DEMO_PASSWORD} if config.DEMO_PASSWORD else {}
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

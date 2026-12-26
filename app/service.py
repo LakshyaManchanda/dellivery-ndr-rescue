@@ -18,7 +18,7 @@ from .tms import TMSClient, TMSRejected, TMSUnavailable, applied
 log = logging.getLogger("service")
 IST = ZoneInfo("Asia/Kolkata")
 OPEN = ("active", "needs_human", "human")
-TEST = ("eval", "demo")  # the sandbox gives every test NDR the same phone, so nothing is linked by phone for these
+TEST = ("eval", "demo", "sample")  # the sandbox gives every test NDR the same phone, so nothing is linked by phone for these
 DISPUTE = {"asked": "proof requested from the courier", "proof": "courier showed proof of the visit", "no_proof": "courier has no proof of the visit"}
 
 
@@ -452,7 +452,7 @@ class Service:
 
     def run_reminders(self):
         now, night = self.now(), self.quiet_hours()
-        for c in self.db.all("SELECT id,source,last_customer_at,last_agent_at,reminded_at FROM conversations WHERE status='active'"):
+        for c in self.db.all("SELECT id,source,last_customer_at,last_agent_at,reminded_at FROM conversations WHERE status='active' AND source<>'sample'"):
             if night and c["source"] not in TEST:
                 continue
             last_agent, last_customer = _parse(c["last_agent_at"]), _parse(c["last_customer_at"])
@@ -504,7 +504,7 @@ class Service:
             if kind == "reattempt":
                 day = datetime.strptime(payload["date"], "%Y-%m-%d").date()
                 if payload["slot"] not in ("morning", "afternoon", "evening") or agent.date_problem(day, payload["slot"]):
-                    raise Conflict("choose a day from today to 3 days ahead, not a Sunday")
+                    raise Conflict("choose a time still to come, up to 3 days ahead and not a Sunday")
                 if agent.same_booking(payload):
                     raise Conflict("this slot is already booked")
                 payload = {"date": payload["date"], "slot": payload["slot"], "note": agent.courier_note("Booked by NDR desk")}
@@ -660,7 +660,7 @@ class Service:
             place["no_proof"] += d["status"] == "no_proof"
         ended = [r for r in rows if r["status"] in ("opted_out", "closed") and not r["done"].keys() & {"reattempt", "rto"}]
         return {
-            "contacted": len(rows), "test_chats": sum(r["source"] in TEST for r in rows),
+            "contacted": len(rows), "test_chats": sum(r["source"] in ("eval", "demo") for r in rows), "sample_chats": sum(r["source"] == "sample" for r in rows),
             "replied": sum(bool(r["last_customer_at"]) for r in rows), "resolved": len(rescued) + len(rto),
             "rescued": len(rescued), "rescued_pct": pct(len(rescued), len(rows)), "fixed_no_slot": len(no_slot),
             "rto": len(rto), "ended_without_fix": len(ended), "unresolved": len(rows) - len(rescued) - len(rto) - len(ended),

@@ -6,6 +6,12 @@ Built for the India AI Open, Round 2, Forward Deployed Engineer track.
 
 ![Front page](docs/images/front-page.jpg)
 
+## Try it
+
+Open [the live demo](https://ndr-rescue-54b3.onrender.com/) and choose **Open the desk**. The demo login is `ops` with password `1234`, and it is also shown on the page. The first visit can take a minute, because the free server sleeps when idle.
+
+The desk opens with sample cases so there is something to explore. The customers are made up and the cases are marked as samples. The replies are the ones the agent gives. The numbers on the overview describe these samples and are not pilot results.
+
 ## Contents
 
 1. [The problem](#the-problem)
@@ -185,6 +191,7 @@ The main settings are below. [.env.example](.env.example) and [app/config.py](ap
 |---|---|---|
 | `TMS_API_KEY` | none | Key for the TMS |
 | `OPS_PASSWORD` | random, printed at start | Password for the desk |
+| `DEMO_PASSWORD` | none | For a public demo only. Replaces `OPS_PASSWORD`, is shown on the front page, and loads the sample cases |
 | `EVAL_HOOKS` | off (on in `.env.example`) | Opens the endpoints for automated tests |
 | `AUTO_OUTREACH` | off | Contacts customers from the feed without a person starting it |
 | `REMINDER_AFTER_MIN` | 60 | Wait before the single reminder |
@@ -233,7 +240,7 @@ Results on 26 December 2026, with the rule-based parser only:
 
 | Check | Result |
 |---|---|
-| Automated tests | 324 of 324 passed |
+| Automated tests | 332 of 332 passed |
 | Sample conversations | 300 of 300 correct, no double writes |
 | Sample conversations with 15% errors and 30% lost replies | 300 of 300 correct, no double writes |
 | 112 new messages with typos, short forms and complaints | About 86 correct at first sight, judged by hand |
@@ -252,7 +259,7 @@ Results on 26 December 2026, with the rule-based parser only:
 The app ships with a [Dockerfile](Dockerfile) and a [render.yaml](render.yaml) for Render.
 
 1. In Render, choose New, then Blueprint, and select this repository.
-2. Set `TMS_API_KEY`. The password for the desk is generated for you.
+2. Set `TMS_API_KEY`. The blueprint is set up as a public demo with the desk login shown on the front page. **Before using real customer data, remove `DEMO_PASSWORD`.** The desk then uses the private `OPS_PASSWORD` that Render generates.
 
 Things to know:
 
@@ -264,7 +271,8 @@ Things to know:
 ```
 app/            application code
   static/       front page, customer chat and desk
-  fake_tms.py   stand-in TMS for tests
+  fake_tms.py   stand-in TMS for tests and sample cases
+  demo.py       sample cases for the public demo
 docs/           discovery, TMS findings, design and walkthrough
 scripts/        evaluation and live sandbox check
 tests/          automated tests
