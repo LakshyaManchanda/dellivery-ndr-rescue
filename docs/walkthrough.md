@@ -5,7 +5,7 @@
 2. **Show the record.** Console → AWB: the customer's message, the confirmation we sent with day and date, their reply, and the TMS write with its time. It shows which step failed.
 3. **Name the cause.** Three are possible: we misread the message and the customer said yes to a wrong date; the customer changed their mind after booking; or the TMS stored something different from what we sent (we compare, so this gets flagged).
 4. **Fix this one now.** Take over, apologise, book the right slot, tell the courier hub.
-5. **Fix the class.** Add the message to `tests/test_agent.py`, look for the same wording in past conversations, and report how many others were affected.
+5. **Fix the class.** Add the message to `tests/new_messages.txt`, look for the same wording in past conversations, and report how many others were affected.
 6. **Do not say** "the system did it", or that it can never happen again.
 
 ## Scoping trade-offs

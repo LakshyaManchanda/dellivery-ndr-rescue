@@ -25,6 +25,7 @@ The brief says customers are hard to reach. The harder part is that they have th
 - **Words.** Say sorry before asking. Report what the courier said, never blame the customer. "No" is a fine answer. No countdowns or threats of return, because those are what the scams use.
 - **The desk warns before a costly promise.** If a message mentions a discount, refund or free delivery, it asks first. Last year 10% off was billed to Dellivery.
 - **Motion means something changed.** The door opens, a message arrives, a bar fills. It is all off when the phone asks for reduced motion.
+- **The call says that it is a simulation.** It rings on the page, and nobody should think their phone line was used.
 - **The call is a phone menu, because people know it.** Every word is also on screen, for a noisy street or a phone without a voice in that language. An online voice may read the menu, but an address is read only by a voice stored on the device.
 
 ## What we left out

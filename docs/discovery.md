@@ -33,7 +33,7 @@ The console's "rescued" means *a new visit is booked in the TMS*. A saved addres
 
 **Out, and why**
 - *Real WhatsApp numbers.* Business verification and template approval take longer than 5 days, and brands must have customer opt-in. The web chat uses the same message path, but WhatsApp adds rules: approved templates to start, free text only within 24 hours of a reply.
-- *Calls to a phone line.* Need a telephony contract and consent review. The voice call rings on the customer's web page instead, with the same menu a phone line would use.
+- *Calls to a phone line.* Need a telephony contract and consent review. The voice call is a simulation on the customer's web page, with the same menu a phone line would use. TRAI now requires numbers starting with 1601 for service calls by logistics companies.
 - *Refunds, discounts, complaints.* The desk handles these. The agent says no to the first two.
 - *Changing courier routes.* We give the TMS a slot; routing stays as it is.
 
@@ -43,6 +43,8 @@ The console's "rescued" means *a new visit is booked in the TMS*. A saved addres
 3. **An address or payment fix is not the end.** The TMS keeps the NDR open until a slot is booked, so the agent goes on to ask for one. The console shows "fixed, no visit yet" separately.
 4. **Addresses are read by our own parser and never sent to the model,** because of the legal constraint. Unusual addresses may need one more question.
 5. **"Not ordered" is confirmed once, then returned.** Ritu: "Don't fight."
+6. **Two days in one message are never guessed.** If the message does not say which day suits, the agent asks. This costs one more message and avoids a wasted trip.
+7. **A slow TMS is not a case for the desk.** The customer is told that it is being saved. The desk hears about it after 10 minutes.
 
 ## Risks
 | Risk | What we do |
@@ -53,6 +55,7 @@ The console's "rescued" means *a new visit is booked in the TMS*. A saved addres
 | Webhook drops events | Polling is the source of truth; the webhook only makes it faster |
 | Wrong understanding of a date ("kal" is tomorrow and yesterday) | The confirmation shows weekday and date |
 | The courier's report is wrong and nobody came | It is not read as a refusal. The desk gets a ready request for the call log and GPS point, and disputes are counted by city. **Ask Karan to add the courier hub to the feed** |
+| The customer chose online payment and has not paid when the courier arrives | They are told to pay before the visit. The desk has a "Not paid yet" list, checked against the TMS twice an hour |
 | Someone else in the family replies | The agent asks before it returns the order |
 | Messages at night, or two chats for two parcels | No first message or reminder from 21:00 to 09:00 (our assumption); one chat per phone number |
 | A courier asks for an OTP or extra money | Goes straight to the desk; never treated as a cancellation |
@@ -62,3 +65,4 @@ The console's "rescued" means *a new visit is booked in the TMS*. A saved addres
 2. What hours are "morning, afternoon, evening", and what is the same-day cut-off? We assume 11:00, 15:00 and 20:00.
 3. Are 21:00 to 09:00 the right quiet hours? A parcel that fails at 21:30 then cannot be contacted within 30 minutes.
 4. Which brands join the pilot, and which 10% of their NDRs stay with the current process as a control group?
+5. If a customer switches to online payment and has not paid when the courier arrives, does the courier collect cash or bring the parcel back?

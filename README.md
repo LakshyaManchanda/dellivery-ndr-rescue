@@ -59,7 +59,10 @@ Only 13% are refusals. Most of the rest can, in principle, still be delivered.
 * Accepts a Google Maps link or a shared location, and passes it to the courier.
 * Passes on notes such as "leave it with the guard" or "I will pay by UPI at the door".
 * Sends **one reminder**. If that gets no reply, it makes **one voice call**. After that, the case goes to a person.
-* On the call, a voice reads the question and the customer answers with number keys, like any phone menu. The same confirmation and the same single TMS write apply. Pressing star stops all calls and messages.
+* The call is a simulation: it rings on the chat page, not on a phone line. A voice reads the question and the customer answers with number keys, like any phone menu. The same confirmation and the same single TMS write apply. Pressing star stops all calls and messages.
+* If two days are named, it works out which one the customer wants, or asks. "Kal main bahar hu, parso aana" books the day after tomorrow.
+* When a visit is booked but the online payment has not arrived, the customer is told to pay before the visit and what happens if they do not.
+* The chat can continue in **Telegram**, so messages reach the customer's own phone. This needs a bot token and is off by default.
 * Replying STOP ends all messages.
 
 ### For the operations desk
@@ -68,7 +71,10 @@ Only 13% are refusals. Most of the rest can, in principle, still be delivered.
 
 * A live list of conversations, with filters for reason, language, outcome and brand.
 * For each shipment: the full chat, the delivery details and a timeline of everything that happened.
-* **Take over** a chat, reply as a person, and hand it back.
+* **Take over** a chat, reply as a person, and hand it back. A chat with a visit booked is closed when handed back, so the customer gets no needless reminder.
+* While in charge of a chat, the desk can book a slot, correct the address, switch to online payment or mark a return. The pincode is checked first.
+* A **Not paid yet** tab for booked visits where the online payment has not arrived.
+* Optional personal logins, so the timeline shows who did what.
 * The banner says how many customers are waiting for a person, and each case shows why.
 * A warning before an agent sends a message that mentions a refund, discount or free delivery.
 * A **Disputed visits** tab for customers who say the courier never came.
@@ -78,7 +84,7 @@ Only 13% are refusals. Most of the rest can, in principle, still be delivered.
 ![Overview with metrics](docs/images/desk-overview.jpg)
 
 * Contacted, replied, visits booked, returns and unresolved cases on one page.
-* Rescued percentage, time to resolve, and cost per rescue against the pilot targets.
+* Rescued percentage, time from failed delivery to first message, time to resolve, and cost per rescue against the pilot targets.
 * Settings for each brand: tone, allowed actions and languages.
 
 The names and numbers in these screenshots are made up.
@@ -127,7 +133,8 @@ flowchart TD
 ### Main design decisions
 
 * **Reading and deciding are separate.** The reader only extracts what a message says. Plain code picks the action, and replies come from templates, so no reply can invent a promise.
-* **The language model is optional and free to run.** The rule-based parser reads every message. When it is unsure, and a key is set, an open model on Groq's free plan is asked too, then one on OpenRouter. On the sample conversations that is about 3 messages in 100, which suits free plans that allow around 100 requests a day. If a service is slow, down or over its limit, the parser's result is used and the service is left alone for a while. A return is never confirmed on the model's word alone.
+* **The language model is optional and free to run.** The rule-based parser reads every message. When it is unsure, and a key is set, an open model on Groq's free plan is asked too, then one on OpenRouter. It is asked when a message names two days or two times, or mixes a return with money. If the two readings disagree on the day or time, the customer is asked to choose. On the sample conversations this is about 3 messages in 100. On our new and harder messages it is about 27 in 100, so a busy day needs more than a free plan. If a service is slow, down or over its limit, the parser's result is used and the service is left alone for a while. A return is never confirmed on the model's word alone.
+* **The Telegram chat is only another door.** It uses the same agent, checks and STOP rule as the web chat.
 * **Polling is the source of truth.** The webhook only makes intake faster, because the TMS can drop events.
 * **An address fix is not the end.** The TMS keeps the case open until a visit is booked, so the chat goes on to ask for a slot.
 * **One process, SQLite, and pages with no build step.** This is easy to run and review, and enough for a pilot.
@@ -195,8 +202,12 @@ The main settings are below. [.env.example](.env.example) and [app/config.py](ap
 | `TMS_API_KEY` | none | Key for the TMS |
 | `OPS_PASSWORD` | random, printed at start | Password for the desk |
 | `DEMO_PASSWORD` | none | For a public demo only. Replaces `OPS_PASSWORD`, is shown on the front page, and loads the sample cases |
+| `OPS_USERS` | none | Personal desk logins, for example `asha:password one,ravi:password two`. They replace the shared login, except on the public demo |
 | `EVAL_HOOKS` | off (on in `.env.example`) | Opens the endpoints for automated tests |
 | `AUTO_OUTREACH` | off | Contacts customers from the feed without a person starting it |
+| `OUTREACH_MAX` | 0, no limit (5 in `render.yaml`) | Stops automatic outreach after this many customers |
+| `SLOW_WRITE_MIN` | 10 | How long a write may wait for the TMS before the desk is told |
+| `TELEGRAM_BOT_TOKEN` | none | Turns on the Telegram chat. Create a bot with @BotFather to get one |
 | `REMINDER_AFTER_MIN` | 60 | Wait before the single reminder |
 | `VOICE_CALLS` | off (on in `.env.example` and `render.yaml`) | Makes one automatic call after an unanswered reminder |
 | `HANDOFF_AFTER_MIN` | 60 | Wait after the reminder before the call, or before the desk gets the case when calls are off |
@@ -244,16 +255,23 @@ Results on 26 and 27 December 2026, with the rule-based parser only:
 
 | Check | Result |
 |---|---|
-| Automated tests | 352 of 352 passed |
-| Sample conversations | 300 of 300 correct, no double writes |
-| Sample conversations with 15% errors and 30% lost replies | 300 of 300 correct, no double writes |
-| 112 new messages with typos, short forms and complaints | About 86 correct at first sight, judged by hand |
+| **151 new messages, first try** | **132 correct (87%)** |
+| English | 53 of 64 |
+| Hinglish | 48 of 55 |
+| Hindi | 17 of 17 |
+| Tamil, in Tamil or English letters | 14 of 15 |
+| 112 earlier new messages with typos, short forms and complaints | About 86 correct at first try (77%), judged by hand |
+| Automated tests | 594 of 594 passed |
+| The 300 sample conversations, as a regression check | 300 of 300, no double writes |
+| The same with 15% errors and 30% lost replies | 300 of 300, no double writes |
 | Real sandbox, through the live site | 10 of 10 on 27 December |
 | Cost per rescue on the samples | ₹3.00 at the assumed prices |
 
 **How to read these numbers**
 
-* The parser was written with the 300 samples in view. The 112 new messages are the better guide: expect roughly three to four in five to be understood the first time. We then fixed the misses and added many of them as tests.
+* The parser was written with the 300 samples in view, so 300 of 300 only shows that nothing broke. The new messages are the better guide: expect about four in five to be understood the first time.
+* The 151 messages were tried in three rounds, with fixes in between: 52 of 62, then 37 of 45, then 43 of 44. All of them now pass and are kept in [tests/new_messages.txt](tests/new_messages.txt). We wrote them ourselves, so real customers may do worse. The Hindi and Tamil sets are small.
+* A wrong reading does not book anything by itself. The customer sees the exact day and time and has to say yes.
 * The sandbox was down for writes on 26 December. When it came back on 27 December, the live site passed all ten conversations, each checked against the TMS record. The slowest reply took 0.5 seconds.
 * The language model path is tested with a stand-in, not with live answers. It helps only when the parser knows it is unsure, not when the parser is confident and wrong.
 * The cost covers messages, desk time and model use. It does not cover hosting.
@@ -263,12 +281,13 @@ Results on 26 and 27 December 2026, with the rule-based parser only:
 The app ships with a [Dockerfile](Dockerfile) and a [render.yaml](render.yaml) for Render.
 
 1. In Render, choose New, then Blueprint, and select this repository.
-2. Set `TMS_API_KEY`. The blueprint is set up as a public demo with the desk login shown on the front page. **Before using real customer data, remove `DEMO_PASSWORD`.** The desk then uses the private `OPS_PASSWORD` that Render generates.
+2. Set `TMS_API_KEY`. The blueprint is set up as a public demo with the desk login shown on the front page. **Before using real customer data, remove `DEMO_PASSWORD`.** The desk then uses the private `OPS_PASSWORD` that Render generates. Better still, set `OPS_USERS` so each person has their own login.
+3. Optional: add `GROQ_API_KEY` or `TELEGRAM_BOT_TOKEN` under Environment. The overview on the desk says which model is in use.
 
 Things to know:
 
 * **Run one instance.** Rate limits and conversation locks are held in memory. To grow beyond one, move them to Redis and the data to Postgres.
-* **The free plan sleeps** when idle and loses its database on restart. Use a paid plan with a disk mounted at `/data` for anything beyond a demo. Bookings and opt-outs also stay in the TMS.
+* **The free plan sleeps** when idle and loses its database on restart. Use a paid plan with a disk mounted at `/data` for anything beyond a demo; the lines are ready in `render.yaml`. An uptime monitor that opens `/healthz` every few minutes keeps the free plan awake, but does not save the database. Bookings and opt-outs also stay in the TMS.
 
 ## Project structure
 
@@ -276,7 +295,8 @@ Things to know:
 app/            application code
   static/       front page, customer chat and desk
   fake_tms.py   stand-in TMS for tests and sample cases
-  voice.py      the one voice call
+  voice.py      the one voice call, simulated on the page
+  telegram.py   optional chat in the Telegram app
   demo.py       sample cases for the public demo
 docs/           discovery, TMS findings, design and walkthrough
 scripts/        evaluation and live sandbox check
@@ -292,21 +312,23 @@ tests/          automated tests
 
 ## Compared with what is on the market
 
-[Delhivery's SmartNDR](https://help.delhivery.com/docs/smartndr) is the closest product. It reads WhatsApp replies for 90 minutes, then makes up to three automated calls in English or Hindi. It also checks the location and call recording of each attempt, and accepts a cancellation only with an OTP. Its clients report a 6 to 10% reduction in cash on delivery returns.
+[Delhivery's SmartNDR](https://help.delhivery.com/docs/smartndr) is the closest product. It reads WhatsApp replies for 90 minutes, then makes up to three automated calls in English or Hindi. It also checks the location and call recording of each attempt, and accepts a cancellation only with an OTP. It reports a 6 to 10% reduction in cash on delivery returns, without saying whether that is a share of returns or percentage points.
 
 * **What this project adds:** Tamil and Hinglish, address correction in the chat, a case file for every visit the customer disputes, and a clear answer to "is this a scam?".
 * **What it does not have:** calls for people who do not read messages, courier location data, and OTP proof for a return.
-* **What this means for the target:** taking returns from 31% to below 24% is a much bigger drop than that report. Expect to need calls and better first attempts as well as chat.
+* **What this means for the target:** taking returns from 31% to below 24% is a drop of 7 points, or almost a quarter of returns. We have no pilot data to show that chat alone can do it. Expect to need calls and better first attempts as well as chat.
 
 ## Known gaps
 
 * The chat runs on the web. Real WhatsApp needs customer opt-in from the brands, approved templates, and free text only within 24 hours of the customer's last message.
-* The voice call rings on the customer's chat page, not on a phone line, so the page must be open. A real line needs a contract with a phone company and approval for automated calls. An address cannot be given by keypad, so the call asks for it in the chat.
+* The voice call rings on the customer's chat page, not on a phone line, so the page must be open. A real line needs a contract with a phone company. In August 2026 the regulator [TRAI told courier and logistics companies](https://theprint.in/economy/trai-directs-use-of-1601-series-for-service-transactional-calls-by-utilities-logistics-cos/3010594/) to use numbers starting with 1601 for service calls, so the line would need one of those. An address cannot be given by keypad, so the call asks for it in the chat.
 * The voice comes from the customer's own browser. Edge has English, Hindi and Tamil. Chrome on Windows had only English in our check. Without a voice, the words are shown to read.
 * Voice notes are not read.
 * A customer who is away for more than three days, wants to collect the parcel or wants an exchange goes to the desk, because the TMS cannot book any of these.
 * Native speakers have not yet checked the Hindi and Tamil wording.
 * The feed does not name the courier hub, so disputes are grouped by city.
 * The request for proof of a visit is copied and sent by a person, because the TMS has no call for it.
-* The desk has one shared login.
+* The public demo has one shared login. Personal logins are ready but have no roles, and passwords are kept in the server settings.
+* The TMS does not say what a courier does when an online payment has not arrived. Our message covers both cases until Dellivery confirms.
+* Telegram does not let us write first, so the customer has to open the bot once. We have tested it with a stand-in, not with a real bot.
 * Return rate and delivery success need real delivery results, which the sandbox does not have.
