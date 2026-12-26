@@ -24,11 +24,15 @@ PUBLIC_URL = os.environ.get("PUBLIC_URL", os.environ.get("RENDER_EXTERNAL_URL", 
 EVAL_HOOKS = _bool("EVAL_HOOKS")
 OPS_USER = os.environ.get("OPS_USER", "ops")
 OPS_PASSWORD = os.environ.get("OPS_PASSWORD", "")
+# One login for each person: "asha:password one,ravi:password two". Their names are recorded with what they do.
+OPS_USERS = dict(pair.strip().split(":", 1) for pair in os.environ.get("OPS_USERS", "").split(",") if ":" in pair)
 # Public demo only: shown on the front page, used in place of OPS_PASSWORD, and fills the desk with sample cases.
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "").strip()
 WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "")
 
 AUTO_OUTREACH = _bool("AUTO_OUTREACH")
+# Stop after this many customers from the feed. 0 = no limit.
+OUTREACH_MAX = int(os.environ.get("OUTREACH_MAX", "0"))
 OUTREACH_PER_TICK = int(os.environ.get("OUTREACH_PER_TICK", "2"))
 POLL_SECONDS = float(os.environ.get("POLL_SECONDS", "60"))
 TICK_SECONDS = float(os.environ.get("TICK_SECONDS", "15"))
@@ -40,6 +44,12 @@ VOICE_CALLS = _bool("VOICE_CALLS")
 CALL_RING_SECONDS = float(os.environ.get("CALL_RING_SECONDS", "45"))
 # Assumed price of one answered call of about a minute.
 CALL_INR = float(os.environ.get("CALL_INR", "1"))
+
+# A Telegram bot token turns on chat in the Telegram app. Without it the chat is on the web page only.
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+
+# A TMS write that is still not confirmed after this long goes to the desk.
+SLOW_WRITE_MIN = float(os.environ.get("SLOW_WRITE_MIN", "10"))
 
 # No first message or reminder is sent between these hours (IST). Replies to a customer who writes are always sent.
 QUIET_FROM = int(os.environ.get("QUIET_FROM", "21"))

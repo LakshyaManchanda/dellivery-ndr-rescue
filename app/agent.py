@@ -7,6 +7,7 @@ State:
   asked_want  we just asked "do you still want it?", so a plain "no" means they do not
   avoid     days the customer turned down
   extra     what the courier should know: {"call", "leave", "map", "upi"}; goes into the booking note
+  which     two days they named, when we asked which one they meant
   misses    consecutive messages we could not use; three go to a person
 Nothing is written without an explicit yes to a message that shows exactly what will be written.
 """
@@ -161,6 +162,9 @@ class Agent:
             self.turn.status = "opted_out"
             return self.reply(self.t("opt_out"))
 
+        if "refund" in i and self.may_have_paid():
+            i.discard("discount")
+            i.add("desk")  # only a person can look into money already paid
         if "misconduct" in i:
             i.discard("rto")  # "he told me to cancel" is about the courier
         actionable = bool(p.date or p.slot or p.address or p.leave or p.map_link or i & {"rto", "prepaid", "address_change", "no_visit"})
@@ -186,7 +190,7 @@ class Agent:
                 return self.reply(prefix + self.t(TEXTS.get(kind, kind)))
             prefix += self.t(TEXTS.get(kind, kind)) + " "
         if "discount" in i:
-            prefix += self.t("no_promise")
+            prefix += self.t("refund_unpaid" if "refund" in i else "no_promise")
         if "trust" in i:
             prefix += self.t("trust")
             i.discard("info")
@@ -214,8 +218,29 @@ class Agent:
             self.turn.status, self.turn.note = "needs_human", "new instructions for a booked visit"
             return self.reply(prefix + self.t("human"))
 
+        # ---- two days named: ask which one, never guess
+        which = self.s.get("which")
+        if which and not (p.dates or p.choice) and (p.yes or p.slot == "any") and not p.no:
+            p.dates = [date.fromisoformat(which[0])]  # "either is fine"
+        if p.choice and not p.dates:
+            fits = [x for x in p.choice if not self.date_problem(x, p.slot)]
+            if len(fits) < 2:
+                p.dates = fits or p.choice[-1:]
+            elif "rto" not in i:
+                self.s["which"] = [x.isoformat() for x in fits]
+                p.leave = p.leave or None
+                if self.merge(p) == "blocked":
+                    self.s.pop("which")
+                    return self.reply(prefix + self.t("no_action") + self.t("ask_when", days=self.days()))
+                d = self.draft
+                d.pop("rto", None)
+                d.setdefault("reattempt", {}).pop("date", None)
+                self.s.update(awaiting="slot", misses=0)
+                return self.reply(prefix + self.question())
+
         # ---- pending confirmation
         changed = self.merge(p)
+        d = self.draft
         if changed == "blocked":
             self.s["awaiting"] = "open"
             return self.reply(prefix + self.t("no_action") + self.t("ask_when", days=self.days()))
@@ -231,7 +256,8 @@ class Agent:
                     return self.reply(lead + self.t("reconfirm", what=self.describe()))
                 if p.no and not p.yes:
                     was_rto = d.get("rto")
-                    self.s.update(draft={}, awaiting="open" if was_rto else "change", misses=0)
+                    # What they said so far is kept, so that "evening" after a "no" changes only the time.
+                    self.s.update(draft={} if was_rto else d, awaiting="open" if was_rto else "change", misses=0)
                     return self.reply(prefix + (self.t("ask_when", days=self.days()) if was_rto else self.t("ask_change")))
                 return self.missed(prefix + self.t("reconfirm", what=self.describe()))
 
@@ -240,6 +266,12 @@ class Agent:
             return self.progress(p, prefix)
 
         # ---- no new data
+        if self.s["awaiting"] == "address" and self.missing_address() == ["landmark"] and not i & {"info", "trust", "off_topic", "human"}:
+            if self.s.get("asked_landmark"):  # asked twice already: the courier can call instead
+                d["address"]["landmark"] = ""
+                self.s["extra"]["call"] = True
+                return self.progress(p, prefix)
+            self.s["asked_landmark"] = True
         if "trust" in i and not i & {"no_visit", "discount"}:
             return self.reply((prefix + self.question()) if self.s["awaiting"] not in (None, "closed") else prefix.strip())
         if p.map_link or "send_map" in i:
@@ -312,6 +344,8 @@ class Agent:
         if a == "change":
             return self.t("ask_change")
         r = d.get("reattempt") or {}
+        if self.s.get("which") and not r.get("date"):
+            return self.t("ask_which", days=self.t("or").join(day(date.fromisoformat(x), self.lang) for x in self.s["which"]))
         if r.get("date"):
             return self.t("ask_slot", date=day(date.fromisoformat(r["date"]), self.lang))
         if r.get("slot"):
@@ -354,6 +388,7 @@ class Agent:
         self.s.pop("date_problem", None)
         if p.date:
             self.s.pop("avoid", None)
+            self.s.pop("which", None)
         elif p.avoid:
             self.s["avoid"] = sorted({*self.s.get("avoid", []), *(x.isoformat() for x in p.avoid)})
             r = d.setdefault("reattempt", {})
@@ -386,11 +421,18 @@ class Agent:
         if "address_ok" in i and d.get("address") is not None:
             old = self.ndr.get("address") or {}
             d.pop("address")
-            if self.ndr.get("reason_code") == "ADDRESS_ISSUE" and old.get("line1") and not old.get("landmark"):
+            stuck = self.ndr.get("reason_code") == "ADDRESS_ISSUE" and old.get("line1") and not old.get("landmark")
+            if stuck and (p.call_first or self.s.get("asked_landmark")):
+                self.s["extra"]["call"] = self.s["address_kept"] = True  # they have said it is right: a call will find them
+                return True
+            if stuck:
+                self.s["asked_landmark"] = True
                 # The courier still could not find it, so a landmark is the one useful thing to add.
                 d["address"] = {"line1": old["line1"], "pincode": old.get("pincode"), "line1_ok": True}
         if "address" in wants:
             self.merge_address(p.address)
+        if self.s["awaiting"] == "change" and (p.date or p.slot or p.address or p.leave or "prepaid" in wants):
+            return True  # the same answer again after a "no" is still an answer
         return bool(p.avoid and not p.date or p.leave) or bool(self.s.get("date_problem")) or bool(self.s.get("pin_problem")) or repr(self.draft) != before
 
     def merge_address(self, new):
@@ -446,6 +488,9 @@ class Agent:
         if problem:
             self.s["awaiting"] = "slot"
             self.s["far"] = self.s.get("far", 0) + (problem == "bad_far")
+            if problem == "bad_far" and p.returns_later:  # none of the days we can offer would work
+                self.turn.status, self.turn.note = "needs_human", "customer is away and wants a day we cannot book yet"
+                return self.reply(prefix + self.t("away"))
             if problem == "bad_far" and self.s["far"] == 2:  # they are away: repeating the same three days does not help
                 self.turn.status, self.turn.note = "needs_human", "customer wants a day we cannot book yet"
                 return self.reply(prefix + self.t("human"))
@@ -465,6 +510,13 @@ class Agent:
     check_pincode = staticmethod(lambda pin: True)  # replaced by the service with the TMS lookup
 
     # ------------------------------------------------------------ confirming
+    def may_have_paid(self):
+        return "prepaid" in self.s["done"] or self.ndr.get("payment_mode") not in (None, "COD")
+
+    def unpaid(self):
+        """Switched to online payment, and the TMS has not said that the money arrived."""
+        return "prepaid" in self.s["done"] and not self.s.get("paid")
+
     def when(self, r):
         return {"date": day(date.fromisoformat(r["date"]), self.lang), "slot": SLOT[self.lang][r["slot"]]}
 
@@ -523,7 +575,7 @@ class Agent:
     def courier_note(self, first="Confirmed by customer on chat"):
         x = self.s.get("extra", {})
         return ". ".join(filter(None, [
-            first, x.get("call") and "Call before delivery", x.get("leave") and f"Can be left with: {x['leave']}",
+            first, self.s.get("address_kept") and "Customer says the address is right", x.get("call") and "Call before delivery", x.get("leave") and f"Can be left with: {x['leave']}",
             x.get("upi") and "Customer would like to pay by UPI at the door",
             self.s.get("disputed") and "Customer says the courier's last report was wrong", x.get("map") and f"Map: {x['map']}"]))
 
@@ -564,6 +616,8 @@ class Agent:
             elif outcome == "rejected":
                 self.turn.status, self.turn.note = "needs_human", f"TMS rejected {kind}"
                 texts.append(self.t("failed"))
+        if self.unpaid() and "reattempt" in done and any(o == "ok" and k in ("prepaid", "reattempt") for k, _, o, _ in results):
+            texts.append(self.t("pay_before"))
         # An address or payment fix leaves the NDR open in the TMS; only a slot gets the courier moving.
         if need_slot and not self.draft and "reattempt" not in done and not any(k == "reattempt" for k, *_ in results):
             self.s["awaiting"] = "slot"

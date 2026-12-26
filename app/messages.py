@@ -40,6 +40,12 @@ _REASON_ANY = {"en": "the delivery could not be completed", "hinglish": "deliver
 
 T = {
 "en": {
+  "or": " or ", "ask_which": "You mentioned more than one day. Which one suits you: {days}?",
+  "refund_unpaid": "You have not paid for this order, so there is nothing to refund. ",
+  "away": "We can only book a visit within the next 3 days, so a person from our team will contact you about a later day.",
+  "pay_before": "Please pay with the link before we come. If it is not paid by then, the courier may ask for ₹{amount} in cash, or may not be able to hand over the parcel.",
+  "text_only": "Sorry, I can only read text and map locations here.",
+  "tg_start": "Please open the Telegram link on your Dellivery chat page to start.",
   "hello_friendly": "Hi {name}! ", "hello_formal": "Dear {name}, ",
   "intro": "This is Dellivery, about your {brand} order ({item}, ₹{amount} cash on delivery). Sorry it has not reached you yet: {reason}. ",
   "open_slot": "Do you still want it? Tell us a day and time that suits you: morning, afternoon or evening.",
@@ -102,6 +108,12 @@ T = {
   "ask_online": "Shall we switch the order to online payment, or do you want to pay cash on another day?",
   "and": " and ", "no_landmark": ""},
 "hinglish": {
+  "or": " ya ", "ask_which": "Aapne ek se zyada din bataye hain. Kaunsa theek rahega: {days}?",
+  "refund_unpaid": "Aapne is order ke paise nahi diye hain, isliye refund ki baat nahi banti. ",
+  "away": "Hum sirf agle 3 din ke andar visit book kar sakte hain. Baad ke din ke liye hamari team se koi aapse contact karega.",
+  "pay_before": "Kripya hamare aane se pehle link se payment kar dein. Tab tak payment na hua to courier ₹{amount} cash maang sakta hai, ya shayad parcel na de paaye.",
+  "text_only": "Maaf kijiye, main yahan sirf likha hua message aur map location padh sakta hoon.",
+  "tg_start": "Shuru karne ke liye apne Dellivery chat page se Telegram link kholiye.",
   "hello_friendly": "Hi {name}! ", "hello_formal": "Namaste {name} ji, ",
   "intro": "Yeh Dellivery hai, aapke {brand} order ke baare mein ({item}, ₹{amount} cash on delivery). Maaf kijiye, order ab tak aap tak nahi pahuncha: {reason}. ",
   "open_slot": "Kya aapko order abhi bhi chahiye? Batayein kaunsa din aur time theek rahega: subah, dopahar ya shaam.",
@@ -164,6 +176,12 @@ T = {
   "ask_online": "Order ko online payment par badal dein, ya aap kisi aur din cash denge?",
   "and": " aur ", "no_landmark": ""},
 "hi": {
+  "or": " या ", "ask_which": "आपने एक से ज़्यादा दिन बताए हैं। कौन सा ठीक रहेगा: {days}?",
+  "refund_unpaid": "आपने इस ऑर्डर के पैसे नहीं दिए हैं, इसलिए लौटाने के लिए कोई रकम नहीं है। ",
+  "away": "हम केवल अगले 3 दिनों के अंदर विज़िट बुक कर सकते हैं। बाद के दिन के लिए हमारी टीम से कोई आपसे संपर्क करेगा।",
+  "pay_before": "कृपया हमारे आने से पहले लिंक से भुगतान कर दें। तब तक भुगतान न हुआ तो कूरियर ₹{amount} नकद माँग सकता है, या शायद पार्सल न दे पाए।",
+  "text_only": "माफ़ कीजिए, मैं यहाँ केवल लिखा हुआ संदेश और मैप लोकेशन पढ़ सकता हूँ।",
+  "tg_start": "शुरू करने के लिए अपने Dellivery चैट पेज से Telegram लिंक खोलिए।",
   "hello_friendly": "नमस्ते {name}! ", "hello_formal": "नमस्ते {name} जी, ",
   "intro": "यह Dellivery है, आपके {brand} ऑर्डर के बारे में ({item}, ₹{amount} कैश ऑन डिलीवरी)। माफ़ कीजिए, ऑर्डर अब तक आप तक नहीं पहुँचा: {reason}। ",
   "open_slot": "क्या आपको ऑर्डर अब भी चाहिए? बताइए कौन सा दिन और समय ठीक रहेगा: सुबह, दोपहर या शाम।",
@@ -226,6 +244,12 @@ T = {
   "ask_online": "ऑर्डर को ऑनलाइन भुगतान पर बदल दें, या आप किसी और दिन नकद देंगे?",
   "and": " और ", "no_landmark": ""},
 "ta": {
+  "or": " அல்லது ", "ask_which": "ஒன்றுக்கு மேற்பட்ட நாட்களைச் சொன்னீர்கள். எது வசதி: {days}?",
+  "refund_unpaid": "இந்த ஆர்டருக்கு நீங்கள் இன்னும் பணம் செலுத்தவில்லை, எனவே திருப்பித் தர எதுவும் இல்லை. ",
+  "away": "அடுத்த 3 நாட்களுக்குள் மட்டுமே வர பதிவு செய்ய முடியும். பிறகு வரும் நாளுக்கு எங்கள் குழுவிலிருந்து ஒருவர் தொடர்புகொள்வார்.",
+  "pay_before": "நாங்கள் வருவதற்கு முன் லிங்க் மூலம் பணம் செலுத்துங்கள். அதற்குள் செலுத்தாவிட்டால் கூரியர் ₹{amount} ரொக்கமாகக் கேட்கலாம், அல்லது பார்சலைத் தர முடியாமல் போகலாம்.",
+  "text_only": "மன்னிக்கவும், இங்கே எழுத்துச் செய்திகளையும் வரைபட இருப்பிடத்தையும் மட்டுமே என்னால் படிக்க முடியும்.",
+  "tg_start": "தொடங்க, உங்கள் Dellivery சாட் பக்கத்தில் உள்ள Telegram லிங்கைத் திறக்கவும்.",
   "hello_friendly": "வணக்கம் {name}! ", "hello_formal": "வணக்கம் {name}, ",
   "intro": "இது Dellivery. உங்கள் {brand} ஆர்டர் பற்றி ({item}, ₹{amount} கேஷ் ஆன் டெலிவரி). மன்னிக்கவும், ஆர்டர் இன்னும் உங்களிடம் வந்து சேரவில்லை: {reason}. ",
   "open_slot": "ஆர்டர் உங்களுக்கு இன்னும் வேண்டுமா? எந்த நாள், எந்த நேரம் வசதி என்று சொல்லுங்கள்: காலை, மதியம் அல்லது மாலை.",
@@ -293,7 +317,7 @@ ANY_LANGUAGE = "\n\nहिंदी, Hinglish या தமிழ்: you can re
 
 # Words on the customer's page. The say_* lines are what a tap sends, so the parser must understand each of them.
 UI = {
-"en": {
+"en": {"telegram": "Continue in Telegram", 
   "h_open": "Let's get this to you", "h_confirm": "One last check", "h_booked": "We'll try again {date}, {slot}", "h_return": "Going back to {brand}",
   "h_stopped": "Messages stopped", "h_human": "A person from our team is with you", "h_team": "Our team is looking into this",
   "cod": "₹{amount} cash on delivery", "paid": "₹{amount}, paying online", "pick_day": "Which day suits you?", "pick_slot": "What time of day?",
@@ -304,7 +328,7 @@ UI = {
   "line1": "House number and street", "landmark": "A landmark nearby", "pincode": "Pincode, 6 digits", "near": "near", "send_address": "Send address", "locate": "Share my location", "no_location": "Could not read your location. You can paste a Google Maps link instead.",
   "safe": "We never ask for an OTP, PIN or card number in this chat.", "stop": "Stop messages", "stop_sure": "Stop all messages about this order?", "keep": "Keep chatting",
   "type": "Or write in your own words", "send": "Send", "listen": "Listen", "offline": "No connection. We'll keep trying.", "unsent": "That didn't go through. Tap Send to try again.", "team": "Dellivery team", "language": "Language", "typing": "Dellivery is writing"},
-"hinglish": {
+"hinglish": {"telegram": "Telegram mein jaari rakhein", 
   "h_open": "Aapka order aap tak pahunchate hain", "h_confirm": "Bas ek baar check karein", "h_booked": "Hum {date}, {slot} ko phir aayenge", "h_return": "{brand} ko wapas ja raha hai",
   "h_stopped": "Message band hain", "h_human": "Hamari team se koi aapke saath hai", "h_team": "Hamari team ise dekh rahi hai",
   "cod": "₹{amount} cash on delivery", "paid": "₹{amount}, online payment", "pick_day": "Kaunsa din theek rahega?", "pick_slot": "Kis time?",
@@ -315,7 +339,7 @@ UI = {
   "line1": "Ghar number aur gali", "landmark": "Paas ka landmark", "pincode": "Pincode, 6 digit", "near": "near", "send_address": "Address bhejein", "locate": "Meri location bhejein", "no_location": "Location nahi mili. Aap Google Maps link bhi bhej sakte hain.",
   "safe": "Hum is chat mein OTP, PIN ya card number kabhi nahi maangte.", "stop": "Message band karein", "stop_sure": "Is order ke saare message band kar dein?", "keep": "Chat jaari rakhein",
   "type": "Ya apne shabdon mein likhein", "send": "Bhejein", "listen": "Sunein", "offline": "Connection nahi hai. Hum koshish kar rahe hain.", "unsent": "Message nahi gaya. Dobara bhejein.", "team": "Dellivery team", "language": "Bhasha", "typing": "Dellivery likh raha hai"},
-"hi": {
+"hi": {"telegram": "Telegram में जारी रखें", 
   "h_open": "आपका ऑर्डर आप तक पहुँचाते हैं", "h_confirm": "बस एक बार जाँच लें", "h_booked": "हम {date}, {slot} को फिर आएँगे", "h_return": "{brand} को वापस जा रहा है",
   "h_stopped": "संदेश बंद हैं", "h_human": "हमारी टीम से कोई आपके साथ है", "h_team": "हमारी टीम इसे देख रही है",
   "cod": "₹{amount} कैश ऑन डिलीवरी", "paid": "₹{amount}, ऑनलाइन भुगतान", "pick_day": "कौन सा दिन ठीक रहेगा?", "pick_slot": "किस समय?",
@@ -326,7 +350,7 @@ UI = {
   "line1": "मकान नंबर और गली", "landmark": "पास का लैंडमार्क", "pincode": "पिनकोड, 6 अंक", "near": "near", "send_address": "पता भेजें", "locate": "मेरी लोकेशन भेजें", "no_location": "लोकेशन नहीं मिली। आप Google Maps का लिंक भी भेज सकते हैं।",
   "safe": "हम इस चैट में OTP, PIN या कार्ड नंबर कभी नहीं माँगते।", "stop": "संदेश बंद करें", "stop_sure": "इस ऑर्डर के सभी संदेश बंद कर दें?", "keep": "चैट जारी रखें",
   "type": "या अपने शब्दों में लिखें", "send": "भेजें", "listen": "सुनें", "offline": "कनेक्शन नहीं है। हम कोशिश कर रहे हैं।", "unsent": "संदेश नहीं गया। दोबारा भेजें।", "team": "Dellivery टीम", "language": "भाषा", "typing": "Dellivery लिख रहा है"},
-"ta": {
+"ta": {"telegram": "Telegram-ல் தொடரவும்", 
   "h_open": "ஆர்டரை உங்களிடம் சேர்ப்போம்", "h_confirm": "ஒருமுறை சரிபாருங்கள்", "h_booked": "{date}, {slot} மீண்டும் வருகிறோம்", "h_return": "{brand}-க்கு திரும்பிச் செல்கிறது",
   "h_stopped": "செய்திகள் நிறுத்தப்பட்டன", "h_human": "எங்கள் குழுவிலிருந்து ஒருவர் உங்களுடன் இருக்கிறார்", "h_team": "எங்கள் குழு இதைப் பார்க்கிறது",
   "cod": "₹{amount} கேஷ் ஆன் டெலிவரி", "paid": "₹{amount}, ஆன்லைன் கட்டணம்", "pick_day": "எந்த நாள் வசதி?", "pick_slot": "எந்த நேரம்?",
@@ -355,6 +379,7 @@ def say(lang, key, **kw):
 # The voice call. Short sentences, because they are heard once. Labels come from UI, so call and chat use the same words.
 CALL = {
 "en": {
+  "saving": "We are saving this now. We will message you here when it is done.", "demo": "Simulated call: it rings on this page, not on a phone line.",
   "calling": "Dellivery is calling", "about": "About your {brand} order", "answer": "Answer", "decline": "Not now", "end": "End call", "again": "Hear it again",
   "no_voice": "Your device has no voice for this language. Please read the words here.",
   "hello": "Hello, this is an automatic call from Dellivery about your {brand} order, {item}. We could not deliver it. We never ask for an OTP or card number.",
@@ -364,6 +389,7 @@ CALL = {
   "booked": "Done. We will try again on {date}, {slot}.", "returned": "Done. The order will go back to {brand}.",
   "stopped": "Understood. You will not get any more calls or messages about this.", "bye": "Thank you. Goodbye."},
 "hinglish": {
+  "saving": "Hum ise abhi save kar rahe hain. Ho jaane par yahin message karenge.", "demo": "Yeh call ka demo hai: ghanti is page par bajti hai, phone line par nahi.",
   "calling": "Dellivery se call hai", "about": "Aapke {brand} order ke baare mein", "answer": "Uthaiye", "decline": "Abhi nahi", "end": "Call khatam karein", "again": "Phir se sunein",
   "no_voice": "Aapke device mein is bhasha ki awaaz nahi hai. Kripya yahan padh lijiye.",
   "hello": "Namaste, yeh Dellivery ki automatic call hai, aapke {brand} order ke baare mein, {item}. Hum ise deliver nahi kar paye. Hum OTP ya card number kabhi nahi maangte.",
@@ -373,6 +399,7 @@ CALL = {
   "booked": "Ho gaya. Hum {date}, {slot} ko dobara aane ki koshish karenge.", "returned": "Ho gaya. Order {brand} ko wapas jayega.",
   "stopped": "Theek hai. Is baare mein ab koi call ya message nahi aayega.", "bye": "Dhanyavaad. Namaste."},
 "hi": {
+  "saving": "हम इसे अभी सेव कर रहे हैं। हो जाने पर यहीं संदेश भेजेंगे।", "demo": "यह कॉल का डेमो है: घंटी इस पेज पर बजती है, फ़ोन लाइन पर नहीं।",
   "calling": "Dellivery से कॉल है", "about": "आपके {brand} ऑर्डर के बारे में", "answer": "उठाइए", "decline": "अभी नहीं", "end": "कॉल ख़त्म करें", "again": "फिर से सुनें",
   "no_voice": "आपके डिवाइस में इस भाषा की आवाज़ नहीं है। कृपया यहाँ पढ़ लीजिए।",
   "hello": "नमस्ते, यह Dellivery की ऑटोमैटिक कॉल है, आपके {brand} ऑर्डर के बारे में, {item}। हम इसे पहुँचा नहीं पाए। हम OTP या कार्ड नंबर कभी नहीं माँगते।",
@@ -382,6 +409,7 @@ CALL = {
   "booked": "हो गया। हम {date}, {slot} को दोबारा आने की कोशिश करेंगे।", "returned": "हो गया। ऑर्डर {brand} को वापस जाएगा।",
   "stopped": "ठीक है। इस बारे में अब कोई कॉल या संदेश नहीं आएगा।", "bye": "धन्यवाद। नमस्ते।"},
 "ta": {
+  "saving": "இதை இப்போது சேமிக்கிறோம். முடிந்ததும் இங்கே செய்தி அனுப்புவோம்.", "demo": "இது அழைப்பின் மாதிரி: இந்தப் பக்கத்தில் ஒலிக்கும், தொலைபேசியில் அல்ல.",
   "calling": "Dellivery அழைக்கிறது", "about": "உங்கள் {brand} ஆர்டர் பற்றி", "answer": "எடுக்கவும்", "decline": "இப்போது வேண்டாம்", "end": "அழைப்பை முடிக்க", "again": "மீண்டும் கேட்க",
   "no_voice": "உங்கள் சாதனத்தில் இந்த மொழிக்கான குரல் இல்லை. இங்கே படித்துக்கொள்ளுங்கள்.",
   "hello": "வணக்கம், இது Dellivery-யின் தானியங்கி அழைப்பு, உங்கள் {brand} ஆர்டர் பற்றி, {item}. எங்களால் டெலிவரி செய்ய முடியவில்லை. நாங்கள் OTP அல்லது கார்டு எண்ணைக் கேட்பதில்லை.",

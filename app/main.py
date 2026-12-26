@@ -11,8 +11,8 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, demo, preview, privacy, voice
-from .service import Conflict, NotFound, Service
+from . import config, demo, preview, privacy, telegram, voice
+from .service import UNPAID, Conflict, NotFound, Service
 from .tms import TMSRejected, TMSUnavailable
 
 STATIC = Path(__file__).parent / "static"
@@ -45,6 +45,9 @@ class ActionIn(BaseModel):
     kind: str
     date: str | None = Field(None, pattern=r"^\d{4}-\d\d-\d\d$")
     slot: str | None = None
+    line1: str | None = Field(None, max_length=200)
+    landmark: str | None = Field(None, max_length=120)
+    pincode: str | None = Field(None, max_length=10)
 
 
 class TestNdrIn(BaseModel):
@@ -65,6 +68,8 @@ def create_app(service=None, eval_hooks=None, background=True):
             print(f"OPS_PASSWORD is not set. Console login for this run: {config.OPS_USER} / {password}", flush=True)
         if background:
             threading.Thread(target=app.state.svc.background, daemon=True).start()
+            if app.state.bot:
+                app.state.bot.start()
             if config.PUBLIC_URL and config.TMS_API_KEY and config.WEBHOOK_SECRET:
                 threading.Thread(target=register_webhook, daemon=True).start()
         yield
@@ -72,6 +77,10 @@ def create_app(service=None, eval_hooks=None, background=True):
 
     app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.svc = svc = service or Service()
+    app.state.bot = bot = telegram.Bot(svc, config.TELEGRAM_BOT_TOKEN) if config.TELEGRAM_BOT_TOKEN else None
+    logins = {config.OPS_USER: password}
+    if config.OPS_USERS:  # named logins replace the shared one, except on the public demo
+        logins = {**config.OPS_USERS, **(logins if config.DEMO_PASSWORD else {})}
 
     def register_webhook():
         try:
@@ -100,21 +109,26 @@ def create_app(service=None, eval_hooks=None, background=True):
     basic = HTTPBasic()
 
     def ops(cred: HTTPBasicCredentials = Depends(basic)):
-        good = hmac.compare_digest(cred.username.encode(), config.OPS_USER.encode()) & \
-            hmac.compare_digest(cred.password.encode(), password.encode())
-        if not good:
+        name = None
+        for user, secret in logins.items():
+            if hmac.compare_digest(cred.username.encode(), user.encode()) & hmac.compare_digest(cred.password.encode(), secret.encode()):
+                name = user
+        if not name:
             raise HTTPException(401, "wrong login", headers={"WWW-Authenticate": "Basic"})
+        return name
 
-    def ops_write(_=Depends(ops), x_ops: str = Header(None)):
+    def ops_write(name=Depends(ops), x_ops: str = Header(None)):
         if x_ops != "1":  # a custom header cannot be sent cross-site, so this blocks CSRF
             raise HTTPException(403, "missing X-Ops header")
+        return name
 
-    @app.get("/healthz")
+    # Uptime monitors often send HEAD.
+    @app.api_route("/healthz", methods=["GET", "HEAD"])
     def health():
         svc.db.one("SELECT 1")
         return {"ok": True}
 
-    @app.get("/")
+    @app.api_route("/", methods=["GET", "HEAD"])
     def home():
         return FileResponse(STATIC / "home.html", headers=PAGE)
 
@@ -160,7 +174,8 @@ def create_app(service=None, eval_hooks=None, background=True):
     @app.get("/api/chat/{token}")
     def chat_read(token: str, after: int = 0):
         conv_id = by_token(token)
-        return {**svc.chat_view(conv_id, after), "ringing": voice.screen(svc, conv_id)}
+        return {**svc.chat_view(conv_id, after), "ringing": voice.screen(svc, conv_id),
+                "telegram": bot.link(token) if bot else None}
 
     @app.post("/api/chat/{token}/call/answer")
     def call_answer(token: str):
@@ -208,7 +223,7 @@ def create_app(service=None, eval_hooks=None, background=True):
         return svc.metrics()
 
     @app.get("/api/ops/conversations", dependencies=[Depends(ops)])
-    def conversations(status: str = "", reason: str = "", brand: str = "", lang: str = "", outcome: str = "", q: str = "", disputed: bool = False, limit: int = 200):
+    def conversations(status: str = "", reason: str = "", brand: str = "", lang: str = "", outcome: str = "", q: str = "", disputed: bool = False, unpaid: bool = False, limit: int = 200):
         where, args = [], []
         for col, val in (("status", status), ("reason", reason), ("brand", brand), ("lang", lang), ("outcome", outcome)):
             if val:
@@ -216,6 +231,9 @@ def create_app(service=None, eval_hooks=None, background=True):
                 args.append(val)
         if disputed:
             where.append("c.id IN (SELECT conv_id FROM disputes WHERE status IN ('open','asked'))")
+        if unpaid:
+            where.append(UNPAID)
+            args += svc.unpaid_args()
         if q:
             where.append("(c.awb LIKE ? OR json_extract(c.ndr,'$.customer.name') LIKE ?)")
             args += [f"%{q}%"] * 2
@@ -235,11 +253,14 @@ def create_app(service=None, eval_hooks=None, background=True):
             **{k: c[k] for k in ("id", "awb", "brand", "reason", "lang", "status", "outcome", "note", "source", "created_at",
                                  "resolved_at", "reminded_at", "llm_inr")},
             "disputed": bool(c["state"].get("disputed")), "dispute": svc.dispute_view(c), "booked": c["state"].get("done", {}).get("reattempt"),
+            "unpaid": "prepaid" in c["state"].get("done", {}) and not c["state"].get("paid"),
             "draft": c["state"].get("draft") or {}, "last_customer_at": c["last_customer_at"],
             "chat_url": f"/c/{c['token']}", "call": (voice.row(svc, conv_id) or {}).get("status"), "calls_on": config.VOICE_CALLS,
             "customer": {"name": customer.get("name"), "phone": privacy.mask_phone(customer.get("phone"))},
-            "shipment": {k: ndr.get(k) for k in ("attempt_no", "attempted_at", "courier_remark", "cod_amount", "items", "address")},
-            "messages": svc.messages(conv_id),
+            "shipment": {k: ndr.get(k) for k in ("attempt_no", "attempted_at", "courier_remark", "cod_amount", "items", "address")}
+            | ({"address": c["state"]["done"]["address"]} if c["state"].get("done", {}).get("address") else {}),
+            "online": "prepaid" in c["state"].get("done", {}) or ndr.get("payment_mode") not in (None, "COD"),
+            "messages": svc.messages(conv_id, names=True),
             "events": svc.db.all("SELECT kind,detail,at FROM events WHERE conv_id=? ORDER BY id", conv_id),
             "writes": svc.db.all("SELECT kind,status,attempts,error,created_at FROM outbox WHERE conv_id=? ORDER BY id", conv_id),
         }
@@ -250,51 +271,59 @@ def create_app(service=None, eval_hooks=None, background=True):
         s = svc.client(c["tenant"]).shipment(c["awb"])
         return {k: s.get(k) for k in ("status", "payment_mode", "next_attempt", "opted_out", "timeline")}
 
-    @app.post("/api/ops/conversations/{conv_id}/phone", dependencies=[Depends(ops_write)])
-    def phone(conv_id: str):
+    @app.post("/api/ops/conversations/{conv_id}/phone")
+    def phone(conv_id: str, who: str = Depends(ops_write)):
         c = svc.conv(conv_id)
         if c["status"] == "opted_out":
             raise Conflict("customer opted out")
-        svc.event(c, "phone_viewed", "by NDR desk")
+        with svc.acting(who):
+            svc.event(c, "phone_viewed", f"by {who}")
         return {"phone": (c["ndr"].get("customer") or {}).get("phone")}
 
-    @app.post("/api/ops/conversations/{conv_id}/takeover", dependencies=[Depends(ops_write)])
-    def takeover(conv_id: str):
-        svc.takeover(conv_id, True)
+    @app.post("/api/ops/conversations/{conv_id}/takeover")
+    def takeover(conv_id: str, who: str = Depends(ops_write)):
+        with svc.acting(who):
+            svc.takeover(conv_id, True)
         return {"ok": True}
 
-    @app.post("/api/ops/conversations/{conv_id}/release", dependencies=[Depends(ops_write)])
-    def release(conv_id: str):
-        svc.takeover(conv_id, False)
+    @app.post("/api/ops/conversations/{conv_id}/release")
+    def release(conv_id: str, who: str = Depends(ops_write)):
+        with svc.acting(who):
+            svc.takeover(conv_id, False)
         return {"ok": True}
 
-    @app.post("/api/ops/conversations/{conv_id}/messages", dependencies=[Depends(ops_write)])
-    def desk_message(conv_id: str, body: TextIn):
+    @app.post("/api/ops/conversations/{conv_id}/messages")
+    def desk_message(conv_id: str, body: TextIn, who: str = Depends(ops_write)):
         if not body.text.strip():
             raise HTTPException(422, "empty message")
-        svc.desk_message(conv_id, body.text)
+        with svc.acting(who):
+            svc.desk_message(conv_id, body.text)
         return {"ok": True}
 
-    @app.post("/api/ops/conversations/{conv_id}/dispute", dependencies=[Depends(ops_write)])
-    def dispute(conv_id: str, body: DisputeIn):
-        svc.dispute(conv_id, body.status)
+    @app.post("/api/ops/conversations/{conv_id}/dispute")
+    def dispute(conv_id: str, body: DisputeIn, who: str = Depends(ops_write)):
+        with svc.acting(who):
+            svc.dispute(conv_id, body.status)
         return {"ok": True}
 
-    @app.post("/api/ops/conversations/{conv_id}/remind", dependencies=[Depends(ops_write)])
-    def remind(conv_id: str):
-        svc.remind(conv_id)
+    @app.post("/api/ops/conversations/{conv_id}/remind")
+    def remind(conv_id: str, who: str = Depends(ops_write)):
+        with svc.acting(who):
+            svc.remind(conv_id)
         return {"ok": True}
 
-    @app.post("/api/ops/conversations/{conv_id}/call", dependencies=[Depends(ops_write)])
-    def call(conv_id: str):
-        voice.place(svc, conv_id, by="desk")
+    @app.post("/api/ops/conversations/{conv_id}/call")
+    def call(conv_id: str, who: str = Depends(ops_write)):
+        with svc.acting(who):
+            voice.place(svc, conv_id, by="desk")
         return {"ok": True}
 
-    @app.post("/api/ops/conversations/{conv_id}/action", dependencies=[Depends(ops_write)])
-    def action(conv_id: str, body: ActionIn):
+    @app.post("/api/ops/conversations/{conv_id}/action")
+    def action(conv_id: str, body: ActionIn, who: str = Depends(ops_write)):
         if body.kind == "reattempt" and not (body.date and body.slot):
             raise HTTPException(422, "date and slot are required")
-        return {"result": svc.desk_write(conv_id, body.kind, {"date": body.date, "slot": body.slot})}
+        with svc.acting(who):
+            return {"result": svc.desk_write(conv_id, body.kind, body.model_dump(exclude={"kind"}))}
 
     @app.post("/api/ops/test-ndr", dependencies=[Depends(ops_write)])
     def test_ndr(body: TestNdrIn):

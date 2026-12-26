@@ -9,7 +9,7 @@ _SPACED = re.compile(r"(?<!\d)(?:\d[\s-]?){9,13}\d(?!\d)")
 _LONG = re.compile(r"\d{5,}")
 _PIN = re.compile(r"(?<!\d)\d{3}\s\d{3}(?!\d)")
 _MAP = re.compile(r"(?:https?://)?\S*(?:maps?\.|/maps|goo\.gl)\S*", re.I)
-_KEY = re.compile(r"(tms_|gsk_|sk-or-|Bearer\s+)[\w-]+")
+_KEY = re.compile(r"(tms_|gsk_|sk-or-|Bearer\s+|(?<!\d)\d{6,12}:(?=[\w-]{30}))[\w-]+")
 
 
 def mask(text, known=()):

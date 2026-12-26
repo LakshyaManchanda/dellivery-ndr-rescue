@@ -29,12 +29,14 @@ def place(svc, conv_id, by="agent"):
             raise Conflict("voice calls are off")
         if conv["status"] not in ("active", "needs_human"):
             raise Conflict("customer opted out" if conv["status"] == "opted_out" else f"conversation is {conv['status']}")
+        if {"reattempt", "rto"} & conv["state"].get("done", {}).keys():
+            raise Conflict("this delivery is already settled")
         if row(svc, conv_id):
             raise Conflict("we already called about this delivery")
         if conv["source"] not in ("eval", "demo", "sample") and svc.quiet_hours():
             raise Conflict(f"it is night, calls go out after {config.QUIET_TO}:00")
         svc.db.run("INSERT INTO calls(conv_id,status,placed_at) VALUES(?,'ringing',?)", conv_id, _iso(svc.now()))
-        svc.event(conv, "call_placed", "by NDR desk" if by == "desk" else "no reply to the reminder")
+        svc.event(conv, "call_placed", "by " + svc.who() if by == "desk" else "no reply to the reminder")
 
 
 def _end(svc, conv, status):
@@ -70,7 +72,7 @@ def screen(svc, conv_id):
         return None
     conv = svc.conv(conv_id)
     t = CALL[conv["lang"] or "en"]
-    return {k: t[k].format(brand=conv["brand"]) for k in ("calling", "about", "answer", "decline", "end", "again", "no_voice")}
+    return {k: t[k].format(brand=conv["brand"]) for k in ("calling", "about", "answer", "decline", "end", "again", "no_voice", "demo")}
 
 
 def answer(svc, conv_id):
@@ -176,6 +178,8 @@ def _menu(svc, conv_id, lead=()):
         over = True
         if conv["status"] == "opted_out":
             say.append(t["stopped"])
+        elif conv["status"] != "human" and svc.waiting_write(conv_id):
+            say.append(t["saving"])  # the TMS is slow, which is not a reason to send them to a person
         elif conv["status"] in ("human", "needs_human"):
             say.append(t["team"])
         elif kind == "address":  # a street name cannot be entered on a keypad
@@ -184,6 +188,8 @@ def _menu(svc, conv_id, lead=()):
             say.append(t["returned"].format(brand=conv["brand"]))
         elif "reattempt" in done:
             say.append(t["booked"].format(**agent.when(done["reattempt"])))
+            if agent.unpaid():
+                say.append(agent.t("pay_before"))
         say.append(t["bye"])
         _end(svc, conv, "ended")
     # `personal` tells the page to use only a voice that lives on the phone, because an address is about to be read.

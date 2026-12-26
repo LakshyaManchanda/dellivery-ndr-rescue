@@ -182,7 +182,7 @@ def test_date_is_checked_again_at_confirmation():
     assert not [c for c in w.tms.calls if c[0] == "POST"]
 
 
-@pytest.mark.parametrize("text,lang", [("Give me 20% discount", "en"), ("Pehle refund do phir lunga", "hinglish"), ("छूट दो तो ले लूँगा।", "hi"),
+@pytest.mark.parametrize("text,lang", [("Give me 20% discount", "en"), ("Pehle discount do phir lunga", "hinglish"), ("100 रुपये कम करो तो लूँगा", "hi"), ("छूट दो तो ले लूँगा।", "hi"),
                                        ("தள்ளுபடி கொடுத்தால் வாங்குகிறேன்.", "ta")])
 def test_no_promises_in_customers_language(text, lang):
     w = World()

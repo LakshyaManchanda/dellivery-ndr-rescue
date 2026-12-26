@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS disputes(
   conv_id TEXT PRIMARY KEY, awb TEXT, city TEXT, status TEXT DEFAULT 'open', at TEXT, updated_at TEXT);
 CREATE TABLE IF NOT EXISTS calls(
   conv_id TEXT PRIMARY KEY, status TEXT, placed_at TEXT, answered_at TEXT, ended_at TEXT, day TEXT);
+CREATE TABLE IF NOT EXISTS telegram(chat_id INTEGER PRIMARY KEY, conv_id TEXT);
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 """
 
@@ -44,6 +45,8 @@ class DB:
             self.run("ALTER TABLE conversations ADD COLUMN phone_hash TEXT")
         if "via" not in {c["name"] for c in self.all("PRAGMA table_info(messages)")}:
             self.run("ALTER TABLE messages ADD COLUMN via TEXT")
+        if "by" not in {c["name"] for c in self.all("PRAGMA table_info(messages)")}:
+            self.run('ALTER TABLE messages ADD COLUMN "by" TEXT')
         self.run("CREATE INDEX IF NOT EXISTS conv_phone ON conversations(tenant, phone_hash)")
 
     def run(self, sql, *args):

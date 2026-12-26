@@ -36,8 +36,8 @@ form#f{display:flex;gap:8px;padding:10px 16px 2px;border-top:1px solid var(--lin
 <section id="scene"><div class="say"><h1 id="h"></h1><p id="order"></p></div><div class="pic" data-draw="door"></div></section>
 <section id="chat"><div id="roll"><p id="safe"></p><div id="log" role="log" aria-live="polite"></div><div id="tray"></div></div>
 <form id="f"><input id="t" maxlength="2000" autocomplete="off" enterkeyhint="send"><button class="btn p" id="go"></button></form>
-<div id="foot"><button class="link" id="stop" type="button"></button><span id="note" role="status"></span></div></section></main>
-<dialog id="call" aria-labelledby="cwho"><header><div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="var(--wall)" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></div><h2 id="cwho"></h2><p id="cwhy"></p></header><p id="say" aria-live="assertive"></p><p id="nov"></p><div id="keys"></div><div id="cact"></div></dialog>
+<div id="foot"><button class="link" id="stop" type="button"></button><a class="link" id="tg" target="_blank" rel="noopener noreferrer" hidden></a><span id="note" role="status"></span></div></section></main>
+<dialog id="call" aria-labelledby="cwho"><header><div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="var(--wall)" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></div><h2 id="cwho"></h2><p id="cwhy"></p><p id="cdemo" style="font-size:14px;opacity:.8"></p></header><p id="say" aria-live="assertive"></p><p id="nov"></p><div id="keys"></div><div id="cact"></div></dialog>
 <script src="/static/door.js"></script><script>
 {const $=i=>document.getElementById(i),url='/api/chat/'+location.pathname.split('/').pop(),wide=matchMedia('(min-width:900px)');
 let last=0,v=null,traySig='',day=null,sending=false,pulling=null,first=true;
@@ -66,7 +66,7 @@ const d=v.delivery,quiet=v.status==='opted_out',confirming=v.choices.kind==='con
 $('app').dataset.door=quiet?'quiet':d.id==='booked'?'open':d.id==='return'?'return':'missed';
 $('h').textContent=fill(quiet?u.h_stopped:v.status==='human'?u.h_human:confirming?u.h_confirm:d.id==='booked'?u.h_booked:d.id==='return'?u.h_return:v.status==='needs_human'?u.h_team:u.h_open,{...d,brand:v.brand});
 $('order').textContent=`${v.item}, ${v.brand}. `+fill(v.prepaid?u.paid:u.cod,v);
-$('safe').textContent=u.safe;$('t').placeholder=u.type;$('t').ariaLabel=u.type;$('go').textContent=u.send;$('stop').textContent=u.stop;$('stop').hidden=quiet;$('f').hidden=quiet;
+$('safe').textContent=u.safe;$('t').placeholder=u.type;$('t').ariaLabel=u.type;$('go').textContent=u.send;$('stop').textContent=u.stop;$('stop').hidden=quiet;$('tg').hidden=quiet||!v.telegram;if(v.telegram){$('tg').href=v.telegram;$('tg').textContent=u.telegram}$('f').hidden=quiet;
 if(n){document.querySelector('.pending')?.remove();typing(false);for(const m of v.messages){$('log').append(bubble(m));last=m.id}}
 ringOrStop();if(sending)typing(true);tray();if(n&&!(first&&n===1))bottom();else if(first)setTimeout(peek,900);first=false;if($('note').dataset.net){$('note').textContent='';delete $('note').dataset.net}}
 const pull=()=>pulling??=read().catch(()=>{if(v){$('note').textContent=v.ui.offline;$('note').dataset.net=1}}).finally(()=>pulling=null);
@@ -103,7 +103,7 @@ const ringTone=()=>{try{const a=new AudioContext(),g=a.createGain();g.gain.value
 const ringOff=()=>{bell?.close();bell=null;try{navigator.vibrate?.(0)}catch{}};
 const post=(p,b)=>fetch(url+'/call/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>{if(!r.ok)throw 0;return r.json()});
 function closeCall(){call=null;busy=false;hush();ringOff();$('call').close();pull()}
-function ringOrStop(){if(v.ringing&&!call){call='ringing';cu=v.ringing;$('call').className='ring';$('cwho').textContent=cu.calling;$('cwhy').textContent=cu.about;$('say').hidden=true;$('nov').textContent='';$('keys').replaceChildren();
+function ringOrStop(){if(v.ringing&&!call){call='ringing';cu=v.ringing;$('call').className='ring';$('cwho').textContent=cu.calling;$('cwhy').textContent=cu.about;$('cdemo').textContent=cu.demo;$('say').hidden=true;$('nov').textContent='';$('keys').replaceChildren();
 $('cact').replaceChildren(btn(cu.decline,async()=>{try{await post('end')}catch{}closeCall()},'btn end'),btn(cu.answer,async()=>{if(busy)return;busy=true;ringOff();try{const m=await post('answer');busy=false;call='on';$('call').className='';hear(m)}catch{closeCall()}},'btn up'));$('call').showModal();ringTone()}else if(!v.ringing&&call==='ringing'&&!busy)closeCall()}
 async function hear(m){menu=m;hush();let heard=false;const me=turn,parts=m.say.map(s=>el('span',{textContent:s+' '})),x=callVoice(m.lang,m.personal);$('say').hidden=false;$('say').className=x?'':'still';$('say').replaceChildren(...parts);$('nov').textContent=x?'':cu.no_voice;
 $('keys').replaceChildren(...m.keys.map(k=>{const b=btn('',()=>key(k.key));b.append(el('b',{textContent:k.key}),k.label);return b}));

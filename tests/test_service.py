@@ -46,7 +46,10 @@ def test_outage_is_not_reported_as_success_and_recovers():
     w.chat("tomorrow evening")
     w.tms.fail = 1.0
     reply = w.svc.customer_message(w.cid, "yes")[0]
-    assert "not confirmed yet" in reply and w.conv["status"] == "needs_human"
+    assert "not confirmed yet" in reply and w.conv["status"] == "active"  # still being saved, not a case for the desk yet
+    w.forward(minutes=11)
+    w.svc.flush_outbox()
+    assert w.conv["status"] == "needs_human" and "not confirmed yet" in w.conv["note"]
     w.tms.fail = 0
     w.svc.flush_outbox()
     w.svc.flush_outbox()
@@ -365,5 +368,5 @@ def test_agent_never_promises():
     from app.messages import T
     for lang in T:
         for key, text in T[lang].items():
-            if key not in ("no_promise",):
+            if key not in ("no_promise", "refund_unpaid"):
                 assert not nlu._MONEY.search(text), (lang, key)

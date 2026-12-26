@@ -155,9 +155,17 @@ def combine(rules, model, returning=False):
         model.intents.discard("opt_out")
     if model.yes and rules.no and not rules.yes:
         model.yes = False
+    model.intents |= rules.intents & {"refund"} if "discount" in model.intents else set()
+    # Two readers, two different days or times: the customer decides, not us.
+    if model.date and rules.date and model.date != rules.date:
+        model.choice, model.dates = sorted({model.date, rules.date}), []
+    elif rules.choice and model.date not in rules.choice:
+        model.choice, model.dates = rules.choice, []
+    if model.slot and rules.slot and "any" not in (model.slot, rules.slot) and model.slot != rules.slot:
+        model.slot = None
     if rules.avoid and not model.date:
         model.no = False
-    for name in ("call_first", "bare_no", "avoid", "leave", "map_link"):
+    for name in ("call_first", "bare_no", "avoid", "leave", "map_link", "returns_later"):
         setattr(model, name, getattr(rules, name))
     model.address = rules.address
     return model

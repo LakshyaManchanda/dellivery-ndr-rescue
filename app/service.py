@@ -7,6 +7,7 @@ import secrets
 import statistics
 import threading
 from collections import defaultdict
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -19,6 +20,9 @@ log = logging.getLogger("service")
 IST = ZoneInfo("Asia/Kolkata")
 OPEN = ("active", "needs_human", "human")
 TEST = ("eval", "demo", "sample")  # the sandbox gives every test NDR the same phone, so nothing is linked by phone for these
+# A visit is coming, and the online payment they chose has not arrived. Takes today's date.
+UNPAID = ("json_extract(c.state,'$.done.prepaid') IS NOT NULL AND json_extract(c.state,'$.paid') IS NULL "
+          "AND json_extract(c.state,'$.done.reattempt.date')>=? AND c.status<>'opted_out'")
 DISPUTE = {"asked": "proof requested from the courier", "proof": "courier showed proof of the visit", "no_proof": "courier has no proof of the visit"}
 
 
@@ -50,7 +54,9 @@ class Service:
         self.now = now or (lambda: datetime.now(IST))
         self.clients, self.locks = {}, defaultdict(threading.RLock)
         self.guard = threading.Lock()
-        self.retry_at = {}
+        self.retry_at, self.payment_checked = {}, {}
+        self.listeners = []  # called with (conv_id, text) for every message we send, e.g. by the Telegram bot
+        self.actor = threading.local()
         self.stop_event = threading.Event()
         self.poll_state = {"last_poll": None, "last_sweep": None, "error": None}
 
@@ -71,6 +77,22 @@ class Service:
                 self.clients[tenant] = self.client_factory(row["api_key"])
             return self.clients[tenant]
 
+    @contextmanager
+    def acting(self, name):
+        """Everything done inside is recorded under this desk user's name."""
+        self.actor.name = name
+        try:
+            yield
+        finally:
+            self.actor.name = None
+
+    def who(self):
+        return getattr(self.actor, "name", None) or "NDR desk"
+
+    def waiting_write(self, conv_id):
+        """A write the TMS has not confirmed yet."""
+        return bool(self.db.one("SELECT 1 FROM outbox WHERE conv_id=? AND status='pending' AND kind<>'opt_out'", conv_id))
+
     def conv(self, conv_id):
         c = self.db.one("SELECT * FROM conversations WHERE id=?", conv_id)
         if not c:
@@ -88,12 +110,16 @@ class Service:
         if row["status"] == "opted_out":
             raise Conflict("customer opted out")
         now = _iso(self.now())
-        self.db.run("INSERT INTO messages(conv_id,sender,text,at,via) VALUES(?,?,?,?,?)", conv["id"], sender, text, now, via)
+        self.db.run('INSERT INTO messages(conv_id,sender,text,at,via,"by") VALUES(?,?,?,?,?,?)', conv["id"], sender, text, now, via,
+                    self.who() if sender == "desk" else None)
+        for tell in self.listeners:
+            tell(conv["id"], text)
         self.db.update_conv(conv["id"], last_agent_at=now)
         return text
 
-    def messages(self, conv_id, after=0):
-        return self.db.all("SELECT id,sender,text,at,via FROM messages WHERE conv_id=? AND id>? ORDER BY id", conv_id, after)
+    def messages(self, conv_id, after=0, names=False):
+        """`names` adds which desk user wrote it. The customer's page never shows that."""
+        return self.db.all("SELECT id,sender,text,at,via" + (',"by"' if names else "") + " FROM messages WHERE conv_id=? AND id>? ORDER BY id", conv_id, after)
 
     @staticmethod
     def _phone_hash(ndr):
@@ -111,7 +137,9 @@ class Service:
         tenant = self.tenant(api_key)
         with self.lock(f"start:{tenant}:{awb}"):
             existing = self.db.one(
-                "SELECT id,status FROM conversations WHERE tenant=? AND awb=? ORDER BY rowid DESC LIMIT 1", tenant, awb)
+                "SELECT id,status,source FROM conversations WHERE tenant=? AND awb=? ORDER BY rowid DESC LIMIT 1", tenant, awb)
+            if existing and source == "demo" and existing["source"] in ("poll", "webhook"):
+                self.db.update_conv(existing["id"], source="demo")  # automatic outreach saw our own test NDR first
             if existing and existing["status"] in (*OPEN, "opted_out"):
                 msgs = [] if existing["status"] == "opted_out" else \
                     [m["text"] for m in self.messages(existing["id"]) if m["sender"] == "agent"]
@@ -295,7 +323,7 @@ class Service:
             return True
 
     def _finish_turn(self, conv, agent, turn, results):
-        status, note = conv["status"], turn.note
+        status, note = conv["status"], turn.note or conv["note"]
         ok = [r[0] for r in results if r[2] == "ok"]
         fields = {}
         if turn.status:
@@ -303,7 +331,7 @@ class Service:
         elif status in ("human", "opted_out"):
             pass
         elif any(r[2] == "pending" for r in results):
-            status, note = "needs_human", "TMS write not confirmed yet, retrying"
+            status = "active"  # we keep retrying; `flush_outbox` tells the desk if it takes too long
         elif ok and agent.s["awaiting"] is None:
             status = "resolved"
         elif status in ("closed", "resolved") and agent.s["awaiting"] not in (None, "closed"):
@@ -371,6 +399,7 @@ class Service:
         row = self.db.one("SELECT * FROM outbox WHERE id=?", row_id)
         if row["status"] != "pending":
             return row["status"], None
+        by = f"by {self.actor.name}" if getattr(self.actor, "name", None) else ""
         kind, payload, client = row["kind"], json.loads(row["payload"]), self.client(conv["tenant"])
         self.db.run("UPDATE outbox SET attempts=attempts+1 WHERE id=?", row_id)
         try:
@@ -400,6 +429,7 @@ class Service:
         self.db.run("UPDATE outbox SET status='ok', error=NULL, done_at=? WHERE id=?", _iso(self.now()), row_id)
         detail = {"reattempt": lambda: f"{payload['date']} {payload['slot']}", "address": lambda: "new address and pincode saved",
                   "prepaid": lambda: "switched to online payment", "rto": lambda: "return confirmed", "opt_out": lambda: ""}[kind]()
+        detail = ", ".join(filter(None, [detail, by]))
         self.event(conv, {"reattempt": "reattempt_scheduled", "address": "address_updated", "prepaid": "payment_switched",
                           "rto": "rto_confirmed", "opt_out": "opted_out"}[kind], detail)
         return "ok", response
@@ -425,6 +455,10 @@ class Service:
                 outcome, response = self._perform(conv, row["id"], background=True)
                 if outcome == "pending":
                     waiting.add(row["conv_id"])
+                    if conv["status"] == "active" and self.now() - _parse(fresh["created_at"]) > timedelta(minutes=config.SLOW_WRITE_MIN):
+                        note = "TMS write not confirmed yet, retrying"
+                        self.db.update_conv(conv["id"], status="needs_human", note=note)
+                        self.event(conv, "flagged", note)
                     continue
                 self.retry_at.pop(row["id"], None)
                 if outcome == "rejected":
@@ -437,6 +471,26 @@ class Service:
                 if conv["status"] != "opted_out" and texts:
                     self.send(conv, "\n".join(texts))
                 self._finish_turn(conv, agent, agent.turn, [(fresh["kind"], payload, outcome, response)])
+
+    def check_payments(self):
+        """Ask the TMS, at most twice an hour for each parcel, whether an online payment has arrived."""
+        now = self.now()
+        for r in self.db.all(f"SELECT id FROM conversations c WHERE {UNPAID} LIMIT 200", *self.unpaid_args()):
+            if now - self.payment_checked.get(r["id"], now - timedelta(days=1)) < timedelta(minutes=30):
+                continue
+            self.payment_checked[r["id"]] = now
+            conv = self.conv(r["id"])
+            if conv["source"] == "sample":
+                continue
+            mode = self.client(conv["tenant"]).shipment(conv["awb"], background=True).get("payment_mode")
+            if mode in ("PREPAID", "PAID", "PREPAID_PAID"):
+                with self.lock(r["id"]):
+                    state = self.conv(r["id"])["state"]
+                    self.db.update_conv(r["id"], state={**state, "paid": True})
+                    self.event(conv, "payment_received")
+
+    def unpaid_args(self):
+        return [self.now().astimezone(IST).date().isoformat()]
 
     # ------------------------------------------------------------ reminders
     def remind(self, conv_id):
@@ -455,7 +509,9 @@ class Service:
 
     def run_reminders(self):
         now, night = self.now(), self.quiet_hours()
-        for c in self.db.all("SELECT id,source,last_customer_at,last_agent_at,reminded_at FROM conversations WHERE status='active' AND source<>'sample'"):
+        for c in self.db.all("SELECT id,source,last_customer_at,last_agent_at,reminded_at FROM conversations c WHERE status='active' AND source<>'sample' "
+                             "AND json_extract(state,'$.done.reattempt') IS NULL AND json_extract(state,'$.done.rto') IS NULL "  # settled: leave them alone
+                             "AND NOT EXISTS (SELECT 1 FROM outbox WHERE conv_id=c.id AND status='pending')"):
             if night and c["source"] not in TEST:
                 continue
             last_agent, last_customer = _parse(c["last_agent_at"]), _parse(c["last_customer_at"])
@@ -494,10 +550,10 @@ class Service:
             if on:
                 self.db.update_conv(conv_id, status="human", note=None)
             elif conv["status"] == "human":
-                conv["state"].update(draft={}, misses=0,
-                                     awaiting=None if conv["state"].get("done", {}).get("reattempt") else "open")
-                self.db.update_conv(conv_id, status="active", state=conv["state"])
-            self.event(conv, "human_takeover" if on else "returned_to_agent")
+                settled = bool({"reattempt", "rto"} & conv["state"].get("done", {}).keys())
+                conv["state"].update(draft={}, misses=0, awaiting=None if settled else "open")
+                self.db.update_conv(conv_id, status="resolved" if settled else "active", state=conv["state"])
+            self.event(conv, "human_takeover" if on else "returned_to_agent", f"by {self.who()}")
 
     def desk_message(self, conv_id, text):
         with self.lock(conv_id):
@@ -524,12 +580,27 @@ class Service:
                 if "rto" in agent.s["done"]:
                     raise Conflict("already marked for return")
                 payload = {"reason": "Return confirmed by NDR desk"}
+            elif kind == "address":
+                line1, landmark, pin = (str(payload.get(k) or "").strip() for k in ("line1", "landmark", "pincode"))
+                if not line1 or not (pin.isascii() and pin.isdigit() and len(pin) == 6 and pin[0] != "0"):
+                    raise Conflict("give the house and street, and a 6-digit pincode")
+                if not self._serviceable(conv, self.client(conv["tenant"]), pin):
+                    raise Conflict(f"we do not deliver to pincode {pin}")
+                payload = {"line1": line1[:200], "landmark": landmark[:120], "city": agent.city({"pincode": pin}), "pincode": pin}
+                if agent.s["done"].get("address") == payload:
+                    raise Conflict("this address is already saved")
+            elif kind == "prepaid":
+                if agent.may_have_paid():
+                    raise Conflict("already switched to online payment")
+                payload = {"mode": "prepaid"}
             else:
                 raise Conflict("unknown action")
             result = (kind, payload, *self._write(conv, kind, payload))
             if result[2] == "opted_out":
                 self._opt_out_locally(conv, agent)
                 raise Conflict("customer opted out")
+            if result[2] == "rejected" and kind in ("address", "prepaid"):
+                raise Conflict("the TMS refused this change")  # our typing, so the customer need not hear of it
             texts = agent.finished([result])
             if texts:
                 self.send(conv, "\n".join(texts))
@@ -583,9 +654,16 @@ class Service:
             self.poll_state["last_sweep"] = now
         return new
 
+    def outreach_left(self):
+        """How many more customers may be contacted without a person starting it (OUTREACH_MAX)."""
+        if not config.OUTREACH_MAX:
+            return math.inf
+        return config.OUTREACH_MAX - self.db.one("SELECT COUNT(*) n FROM conversations WHERE source IN ('poll','webhook')")["n"]
+
     def outreach(self, limit):
         """Contact waiting customers, most recent failure first: those are the ones still inside 30 minutes."""
-        if not config.TMS_API_KEY or self.quiet_hours():
+        limit = min(limit, self.outreach_left())
+        if not config.TMS_API_KEY or self.quiet_hours() or limit <= 0:
             return
         tenant, tried = self.tenant(config.TMS_API_KEY), 0
         busy = {r["phone_hash"] for r in self.db.all("SELECT phone_hash FROM conversations WHERE tenant=? AND status='active' "
@@ -606,6 +684,8 @@ class Service:
 
     def webhook(self, awb):
         """A webhook only names the AWB; the NDR itself is always read from the TMS."""
+        if self.outreach_left() <= 0:
+            return None
         try:
             conv_id, _ = self.start(awb, config.TMS_API_KEY, "webhook")
         except Held:
@@ -617,7 +697,7 @@ class Service:
         last_poll = None
         while not self.stop_event.wait(config.TICK_SECONDS if last_poll else 1):
             now = self.now()
-            jobs = [lambda: self.flush_outbox(due_only=True), lambda: voice.expire(self), self.run_reminders]
+            jobs = [lambda: self.flush_outbox(due_only=True), lambda: voice.expire(self), self.run_reminders, self.check_payments]
             if last_poll is None or (now - last_poll).total_seconds() >= config.POLL_SECONDS:
                 jobs.append(self.poll)
                 last_poll = now
@@ -655,6 +735,7 @@ class Service:
         median = statistics.median_high(solved + [math.inf] * (len(rows) - len(solved))) if rows else math.inf
         half_hour = timedelta(minutes=30)
         fast = sum(_parse(r["created_at"]) - r["failed_at"] <= half_hour for r in rows)
+        first = [(_parse(r["created_at"]) - r["failed_at"]).total_seconds() / 60 for r in rows]
         queue = [_parse(x["attempted_at"]) for x in self.db.all("SELECT attempted_at FROM ndrs WHERE handled=0")]
         late = sum(now - at > half_hour for at in queue)
         sent = self.db.one("SELECT COUNT(*) n FROM messages WHERE sender<>'customer' AND via IS NULL")["n"]
@@ -683,13 +764,15 @@ class Service:
             "median_minutes_resolved_only": round(statistics.median(solved), 1) if solved else None,
             "resolved_within_2h_pct": pct(sum(m <= 120 for m in solved), len(rows)),
             "contacted_within_30_min_pct": pct(fast, len(rows) + late),
+            "median_minutes_to_contact": round(statistics.median(first), 1) if first else None,
+            "unpaid": self.db.one(f"SELECT COUNT(*) n FROM conversations c WHERE {UNPAID}", *self.unpaid_args())["n"],
             "cost_inr": round(total, 2), "cost_parts": {k: round(v, 2) for k, v in cost.items()}, "desk_cases": len(with_desk),
             "cost_per_rescued_inr": round(total / len(rescued), 2) if rescued else None,
             "calls": len(calls), "calls_answered": len(answered),
             "disputed": len(disputes), "disputes_open": sum(d["status"] in ("open", "asked") for d in disputes),
             "disputes_no_proof": sum(d["status"] == "no_proof" for d in disputes),
             "disputes_by_place": sorted((p for p in places.values() if p["disputed"]), key=lambda p: -p["disputed"])[:8],
-            "waiting": len(queue), "auto_outreach": config.AUTO_OUTREACH, "quiet_now": self.quiet_hours(),
+            "waiting": len(queue), "auto_outreach": config.AUTO_OUTREACH, "outreach_max": config.OUTREACH_MAX, "quiet_now": self.quiet_hours(),
             "quiet_hours": [config.QUIET_FROM, config.QUIET_TO],
             "by_status": by("status"), "by_outcome": by("outcome"), "by_reason": by("reason"), "by_brand": by("brand"),
             "llm": self.reader.name,

@@ -1,0 +1,151 @@
+will be in Pune tomorrow, wednesday after 5 is good|2e
+tomorrow is my sister's wedding. can you do thursday morning?|3m
+send it tuesday evening since wednesday we are travelling|1e
+not in town tomorrow and wednesday, thursday noon ok|3a
+I have college on tuesday till 3, so tuesday evening|1e
+come tomorrow evening after I am back from office|1e
+deliver to my office tomorrow afternoon|1a
+I leave for office at 9, tomorrow come before that|1m
+tomorrow evening is fine, morning I am at work|1e
+either tomorrow or thursday works, morning|w
+can you come today itself, evening|0e
+today not possible. tomorrow afternoon ok?|1a
+please deliver by wednesday evening|2e
+anytime tomorrow is ok|1a
+tomorrow between 5 and 7|1e
+wed 9 to 11|2m
+come at 11 tomorrow|1m
+kal sham 6 baje k baad aana|1e
+aaj nahi kal subah bhejna|1m
+kal exam hai parso shaam bhej dena|2e
+kal ghar pe koi nahi hoga, parso dopahar aa jao|2a
+parso office jaunga subah, shaam ko aana parso|2e
+mangal ko nahi budh ko shaam|2e
+kal shaam tak bhej do|1e
+kal subah ya shaam kabhi bhi|1?
+bhaiya kal lunch time me aa jana|1a
+guruwar ko chutti hai, us din subah aao|3m
+मंगलवार को ऑफिस है, बुधवार शाम को आइए|2e
+कल शाम को भेज दीजिए, सुबह मैं काम पर रहूँगा|1e
+कल नहीं परसों सुबह|2m
+कल लंच से पहले आ जाना|1m
+நாளை வெளியூர் போறேன், வியாழன் மாலை வாங்க|3e
+நாளை மாலை வரலாம்|1e
+நாளை மதியத்துக்கு முன் வாங்க|1m
+naalaiku velai irukku, budhan maalai vaanga|2e
+i never placed any order|r
+this is not mine, i ordered nothing from plum|r
+humne kuch order nahi kiya|r
+mujhe nahi chahiye ab|r
+order cancel kar do|r
+ऑर्डर नहीं किया मैंने|r
+இந்த ஆர்டர் நான் போடல|r
+enakku venam|r
+how do refunds work if I pay online?|n
+if I return will money come back|a
+mera paisa wapas karo|n
+50 rs kam kar do to le lunga|n
+kuch discount milega kya|n
+can you waive delivery charges|n
+leave me alone, stop all this|s
+bas karo, message band karo|s
+message mat bhejo ab|s
+ye sab band kar do please|s
+upi se de sakta hu kya|o
+gpay kar du?|o
+जी पे से कर दूँ|o
+link bhejo pay kar deta hu|o
+kal phone band tha isliye nahi utha paya, aaj shaam bhej do|0e
+I will be back on 5 January|d
+main 8 din baad lautunga|d
+agle hafte bhejna|a
+address same hai, tomorrow evening|1e
+deliver on tuesday, I am home all day after 3|1a
+wednesday is a holiday so I am home, come in the morning|2m
+tuesday i have a doctor appointment at 10, thursday afternoon please|3a
+could you try tomorrow at 1 pm|1a
+tomorrow won't work, day after morning|2m
+i work nights so come tomorrow afternoon|1a
+the day after tomorrow at 5 pm works|2e
+tuesday or thursday, whichever|w
+come on tuesday not wednesday, evening|1e
+my office is closed tomorrow so come to the office on wednesday afternoon|2a
+kal mat aana, parso shaam ko aana|2e
+parso nahi, kal hi bhej do shaam ko|1e
+kal papa ghar pe honge, subah de dena|1m
+kal meeting hai 11 baje, uske baad aana|1?
+budhwar ko party hai mangalwar dopahar theek hai|1a
+main kal shaam 5 baje ghar pahunchunga, uske baad aana|1e
+kal duty hai, parso subah free hu|2m
+आज नहीं, कल दोपहर को आइए|1a
+कल परीक्षा है, परसों सुबह भेजिए|2m
+गुरुवार दोपहर ठीक रहेगा|3a
+நாளை இல்ல, புதன் மதியம்|2a
+நாளைக்கு காலைல வாங்க|1m
+செவ்வாய் கல்யாணம் இருக்கு, புதன் மாலை வாங்க|2e
+ye order maine nahi kiya|r
+wrong order, i didn't buy this|r
+return kar do bhai|r
+वापस ले जाओ|r
+ரத்து பண்ணுங்க|r
+paisa kab wapas milega|n
+free delivery karoge?|n
+10% off do|n
+unsubscribe|s
+मैसेज मत भेजो|s
+band kar do bhai|s
+google pay se ho jayega?|o
+card se payment karna hai|o
+paytm karu?|o
+cash ready hai kal subah aao|1m
+going to delhi, back next monday|d
+12 din baad wapas aaunga|d
+yes tomorrow evening|1e
+flat ka number galat hai|a
+tomorrow by 12|1?
+saturday morning|a
+at 7 tomorrow|1?
+pls send again day after tomorrow morning|2m
+ghar aa jao kal 7 baje shaam|1e
+sorry missed your call, can you come wednesday morning?|2m
+main kal shaam ko free hu|1e
+kal nahi ho payega, guruvar shaam|3e
+thursday is better than wednesday, evening|3e
+not tomorrow. day after, any time|2a
+i have exams till wednesday so thursday morning|3m
+wife will be home tomorrow afternoon|1a
+aaj raat ko aa sakte ho?|0e
+mummy hospital me hai, parso shaam aana|2e
+बुधवार को दोपहर में आ जाइए, मंगलवार को शादी में जाना है|2a
+कल सुबह 10 बजे के बाद|1m
+आज शाम को भेज दो|0e
+நாளை சாயங்காலம் வாங்க|1e
+புதன் காலை ஓகே, நாளை வேண்டாம்|2m
+இன்னைக்கு வர முடியுமா? மாலை|0e
+naalaikku kaalai vaanga|1m
+refuse kar raha hu, nahi chahiye|r
+cancel it please|r
+i ordered by mistake, take it back|r
+मुझे ये सामान नहीं चाहिए|r
+வேண்டாம், திருப்பி எடுத்துக்கோங்க|r
+do not message me again|s
+STOP|s
+संदेश बंद करो|s
+kitna discount doge|n
+200 less kardo|n
+can I get my money back|n
+online payment link send|o
+phonepe pe bhej du?|o
+who is this|a
+which order is this?|a
+order me kya hai|a
+delivery boy ne call hi nahi kiya|a
+agent se baat karao|d
+2 hafte ke liye bahar hu|d
+kal office pe bhej dena dopahar me|1a
+wednesday or thursday evening|w
+kal ya parso subah|w
+हाँ कल शाम|1e
+ok tomorrow 10am|1m
+its a gift, dont open it, wednesday morning|2m
+guard ko de dena kal subah|1m
