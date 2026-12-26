@@ -1,11 +1,13 @@
 """Optional language model reader. It reads PII-masked messages and returns structured intent. It never writes to the customer or the TMS.
 
-Any failure (no key, timeout, refusal, invalid output) returns None and the deterministic parser is used.
+Any failure (no key, timeout, daily limit, invalid output) returns None and the rule-based parser is used.
 """
 import logging
+import time
 from datetime import date
-from typing import Literal, Optional
+from typing import Literal, Optional, get_args
 
+import httpx
 from pydantic import BaseModel
 
 from . import config, nlu, privacy
@@ -56,42 +58,72 @@ slot: morning is before 12:00, afternoon is 12:00 to 16:00, evening is later. "a
 beyond_three_days: they ask for a time such as "next week" that is more than three days away."""
 
 
+_NULLABLE = {"type": ["string", "null"]}
+SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": list(Reading.model_fields),
+    "properties": {
+        "intents": {"type": "array", "items": {"type": "string", "enum": list(get_args(Intent))}},
+        "confirms": {"type": "boolean"}, "declines": {"type": "boolean"}, "hedged": {"type": "boolean"},
+        "delivery_date": _NULLABLE, "slot": {**_NULLABLE, "enum": ["morning", "afternoon", "evening", "any", None]},
+        "beyond_three_days": {"type": "boolean"}}}
+
+
 class Usage:
     def __init__(self, tokens_in=0, tokens_out=0):
         self.tokens_in, self.tokens_out = tokens_in, tokens_out
 
     @property
     def inr(self):
-        price_in, price_out = config.LLM_PRICES.get(config.LLM_MODEL, (4.0, 20.0))
-        return (self.tokens_in * price_in + self.tokens_out * price_out) / 1e6 * config.USD_INR
+        return (self.tokens_in * config.LLM_PRICE_IN + self.tokens_out * config.LLM_PRICE_OUT) / 1e6 * config.USD_INR
 
 
 class Reader:
-    def __init__(self, client=None):
-        self.client = client
-        if client is None and config.LLM_ENABLED:
-            import anthropic
-            self.client = anthropic.Anthropic(timeout=config.LLM_TIMEOUT, max_retries=1)
+    def __init__(self, client=None, services=None, always=None):
+        self.services = config.LLM_SERVICES if services is None else services
+        self.client = client or (httpx.Client(timeout=config.LLM_TIMEOUT) if self.services else None)
+        self.always = config.LLM_ALWAYS if always is None else always
+        self.rest_until = {}  # a service that is over its limit is left alone until then
+
+    @property
+    def name(self):
+        return ", then ".join(f"{s['model']} on {s['name']}" for s in self.services) or "off (rules only)"
 
     def read(self, text, today, pending, known=()):
         """Returns (nlu.Parsed | None, Usage). `text` is masked here, so callers cannot forget."""
-        if not self.client:
-            return None, Usage()
         prompt = (f"Today is {today:%A} {today.isoformat()} in India.\nPending proposal: {pending or 'none'}\n"
                   f"<customer_message>\n{privacy.mask(text[:1000], known)}\n</customer_message>")
         usage = Usage()
+        for service in self.services:
+            if time.monotonic() < self.rest_until.get(service["name"], 0):
+                continue
+            try:
+                r = self.client.post(service["url"], headers={"Authorization": f"Bearer {service['key']}"}, json={
+                    "model": service["model"], "temperature": 0, "max_tokens": 1500,
+                    "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
+                    "response_format": {"type": "json_schema", "json_schema": {"name": "reading", "strict": True, "schema": SCHEMA}},
+                    **service["extra"]})
+                if r.status_code != 200:
+                    self._rest(service, r)
+                    continue
+                body = r.json()
+                used = body.get("usage") or {}
+                usage = Usage(usage.tokens_in + used.get("prompt_tokens", 0), usage.tokens_out + used.get("completion_tokens", 0))
+                return self._convert(Reading.model_validate_json(body["choices"][0]["message"]["content"])), usage
+            except Exception as e:  # every failure has the same safe answer: the next service, then the parser
+                log.warning("%s failed: %s", service["name"], type(e).__name__)
+                self.rest_until[service["name"]] = time.monotonic() + 30
+        return None, usage
+
+    def _rest(self, service, response):
+        """Over the limit, or a bad key: stop asking for a while, so that customers do not wait for nothing."""
         try:
-            r = self.client.messages.parse(
-                model=config.LLM_MODEL, max_tokens=2000, system=SYSTEM, output_config={"effort": "low"},
-                messages=[{"role": "user", "content": prompt}], output_format=Reading)
-            usage = Usage(r.usage.input_tokens, r.usage.output_tokens)
-            if r.stop_reason != "end_turn" or r.parsed_output is None:
-                log.warning("LLM gave no usable output: %s", r.stop_reason)
-                return None, usage
-            return self._convert(r.parsed_output), usage
-        except Exception as e:  # every failure has the same safe answer: fall back to the parser
-            log.warning("LLM failed: %s", type(e).__name__)
-            return None, usage
+            wait = float(response.headers.get("retry-after", ""))
+        except ValueError:
+            wait = 60
+        if response.status_code in (401, 402, 403, 404):
+            wait = 600
+        self.rest_until[service["name"]] = time.monotonic() + min(max(wait, 1), 3600)
+        log.warning("%s answered %s, resting", service["name"], response.status_code)
 
     @staticmethod
     def _convert(r):
@@ -105,11 +137,13 @@ class Reader:
         return p
 
 
-def combine(rules, model):
+def combine(rules, model, returning=False):
     """Merge both readings. Safety signals from either count; a "yes" must not contradict the rules."""
     if model is None:
         return rules
-    model.intents |= rules.intents & {"opt_out", "discount", "no_visit", "misconduct", "door_upi", "send_map"}
+    if returning and not rules.yes:  # a return cannot be undone, so our own parser must see the "yes" too
+        model.yes = False
+    model.intents |= rules.intents & {"opt_out", "discount", "no_visit", "misconduct", "door_upi", "send_map", "trust"}
     if rules.intents & {"no_visit", "misconduct", "door_upi"} and "rto" not in rules.intents:
         model.intents.discard("rto")  # a return is offered only on a clear request
     if "door_upi" in rules.intents:

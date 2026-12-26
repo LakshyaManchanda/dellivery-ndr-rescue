@@ -38,6 +38,14 @@ class Parsed:
                     or self.avoid or self.leave or self.map_link)
 
 
+def unsure(p):
+    """The rules found nothing to act on, or signs that pull both ways. Only then is a language model worth asking."""
+    if p.dates or p.slot or p.too_far or p.address or p.leave or p.map_link or p.avoid:
+        return p.hedge
+    clear = p.intents - {"want", "thanks", "off_topic", "info", "no_cash"}
+    return p.hedge or not clear and (p.yes == p.no) and "info" not in p.intents
+
+
 def normalise(text):
     """NFC, ASCII digits, straight quotes, single spaces."""
     text = unicodedata.normalize("NFC", text)
@@ -365,6 +373,15 @@ _DESK = re.compile(
     r"|\bopen (?:it |the \w+ )?(?:and|&|n|to|then) (?:check|see)\b|\b(?:check|see|open|try) (?:it |the \w+ )?before (?:i )?pay\w*|\bopen box\b|\b(?:new|naya|another|alternate|other|dusra|doosra|different) (?:mobile |phone |contact )?(?:number|no)\b|\b(?:mera |my )?(?:number|no) (?:galat|wrong|change|badal)\w*|\bkhol ?(?:ke|kar) (?:dekh|check)\w*"
     r"|\b(?:half|part|partial|aadha|adha) (?:the )?(?:pay\w*|paisa|paise|amount|cash)\b|\b(?:instal?lments?|emi)\b"
     r"|(?:डिलीवरी बॉय|कूरियर).{0,8}नंबर|खोल ?कर (?:देख|चेक)|आधा (?:पैसा|पैसे|भुगतान)|திறந்து பார்|பாதி பணம்", re.I)
+# They want to collect it themselves, exchange it, or know what it costs. The TMS has no call for any of these.
+_COLLECT = re.compile(
+    r"\b(?:collect|pick(?: it| this)? up|pickup|get it|take it)\b[^.,;!?\n]{0,12}\bfrom (?:the |your |ur |a |nearest |nearby )*(?:courier |delhivery |dellivery )?(?:office|hub|branch|warehouse|store|centre|center|godown)\b"
+    r"|\b(?:self|hub|branch|office|store) ?-?(?:pick ?up|collect\w*)\b|\b(?:nearest|nearby|your|courier) (?:branch|hub|warehouse|office)\b(?! (?:guy|boy|person|staff|people))"
+    r"|\b(?:hub|branch|warehouse|godown|courier office)\b[^.,;!?\n]{0,12}\b(?:se|pe|par|jaa?kar|aakar|kaha+n?|kidhar)\b|\b(?:khud|main) (?:aa|ja)(?:kar|ke) (?:le|utha)\w*"
+    r"|\bexchange\b|(?:हब|ब्रांच|गोदाम) (?:से|पर|कहाँ|कहां)|(?:ஹப்|கிளை)\S*", re.I)
+_FEE = re.compile(
+    r"\b(?:any|is there|are there|will there be|koi|kitn[aei]|kya|how much|what(?:'?s| is| are)?)\b[^.,;!?\n]{0,24}\b(?:extra |additional |delivery |redelivery |re-delivery |shipping )+(?:charges?|fees?|cost)\b(?! (?:me|by))"
+    r"|\b(?:extra |delivery |redelivery )(?:charges?|fees?) (?:kitn\w*|lagega|lagenge|hoga|hai kya)\b", re.I)
 # The courier asked for an OTP, more money or a cancellation, or behaved badly. This needs a person, never a return offer.
 _COURIER = r"(?:courier|delivery (?:boy|guy|man|person|agent|partner|wal[ae])|driver|rider|he|she|they|guy|boy|agent|usne|unhone|wo|woh)"
 _EXTRA = r"(?:extra|zyada|jyada|jada|more (?:money|cash|than)|bribe|rishwat|tip|chai pani|commission)"
@@ -382,7 +399,7 @@ _MISCONDUCT = re.compile(
 _OTP = re.compile(r"\botp\b|ओटीपी|ஓடிபி", re.I)
 _DOOR_UPI = re.compile(
     rf"\b(?:courier|delivery (?:boy|guy|man|person|agent)|driver|rider|him)\b[^.!?\n]{{0,14}}\b(?:upi|gpay|g pay|phone ?pe|paytm|online|qr)\b"
-    r"|\b(?:upi|gpay|g pay|phone ?pe|paytm|online|qr)\b[^.!?\n]{0,24}\b(?:to (?:the )?(?:courier|delivery|him|driver|rider)|at (?:the )?(?:door|delivery|doorstep)|on delivery|(?:when|jab) (?:he|you|wo|woh|courier|delivery)\b|delivery (?:ke time|pe|par|boy ko))"
+    r"|\b(?:card|upi|gpay|g pay|phone ?pe|paytm|online|qr)\b[^.!?\n]{0,24}\b(?:to (?:the )?(?:courier|delivery|him|driver|rider)|at (?:the )?(?:door|delivery|doorstep)|on delivery|(?:when|jab) (?:he|you|wo|woh|courier|delivery)\b|delivery (?:ke time|pe|par|boy ko))"
     r"|(?:डिलीवरी बॉय|कूरियर).{0,10}(?:यूपीआई|ऑनलाइन)|डिलीवरी (?:के समय|पर).{0,8}(?:यूपीआई|ऑनलाइन)", re.I)
 _LEAVE = re.compile(
     r"\b(?:give|leave|hand|drop|keep|deliver)\b[^.,;!?\n]{0,24}?\b(?P<a>guard|security|watchman|reception|neighbou?rs?|next door)\b(?P<x>[^.;!?\n]{0,24})"
@@ -410,6 +427,11 @@ _INFO = rx(
     "how much", "when (?:will|is)[\\w ]*", "kab (?:tak )?(?:aayega|aaega|milega|aa raha)", "कब (?:आएगा|मिलेगा)", "எப்போது வரும்", "what'?s in", "is (?:this|it) (?:a )?(?:fraud|scam|real|genuine|fake)", "fraud", "scam", "order status", "status", "amount",
     "which one", "(?:2|two|do|both|multiple) (?:orders?|parcels?|packages?)", "(?:mera |my )?number (?:kaha+n?|kidhar) se", "(?:how|where) (?:did|do) you (?:get|have|find) my (?:number|no|contact|details)", "kaun ?sa (?:order|parcel|product)", "kis ?ka (?:order|parcel)", "kya order", "kaun ho", "kaun hai", "kitna (?:paisa|amount|hai)", "kitne (?:ka|paise)", "mera (?:order|parcel) kahan\\w*", "kahan hai", "bot ho", "konsa order",
     "कौन (?:हो|है|हैं|सा)", "कौनसा", "किसका", "कितना", "कितने", "कहाँ है", "कहां है", "क्या ऑर्डर", "யார் நீங்கள்", "நீங்கள் யார்", "என்ன ஆர்டர்", "எந்த ஆர்டர்", "எவ்வளவு", "எங்கே")
+# India sees many fake "your parcel is held" messages, so this deserves a proper answer and never counts as a miss.
+_TRUST = rx(
+    "scam\\w*", "fraud\\w*", "(?:is|are) (?:this|it|you|u)(?: (?:message|msg|number|chat))? (?:a )?(?:real|genuine|legit|fake|official|safe)", "(?:real|genuine|legit) (?:or fake|message|msg|number|company)", "how (?:do|can|will|should) (?:i|we) (?:know|trust|believe|verify)\\w*",
+    "phishing", "(?:asli|nakli|farzi) (?:ho|hai|message|msg|number)", "dhoka\\w*", "dhokha\\w*", "thagi", "(?:bharosa|yakeen|vishwas) (?:kaise|kyu|kyun)\\w*", "kaise (?:maan|bharosa|yakeen)\\w*",
+    "फ्रॉड\\S*", "स्कैम\\S*", "धोखा\\S*", "(?:असली|नकली|फर्जी|फ़र्ज़ी) (?:है|हो|हैं|मैसेज)", "भरोसा कैसे", "மோசடி", "ஏமாற்று", "உண்மையான(?:தா|வரா)?", "நம்புவது", "ஸ்கேம்", "ஃப்ராடு")
 _OFF_TOPIC = rx(
     "cricket", "match", "score", "ipl", "weather", "mausam", "joke", "movie", "film", "song", "gaana", "news", "recommend", "suggest\\w*", "politics", "election",
     "(?:accha|acha|good|best) (?:phone|mobile|laptop)", "write (?:me )?(?:a |an |some )?(?:poem|code|essay|story)", "ignore (?:all |your |previous )+instructions?", "system prompt", "capital of",
@@ -654,6 +676,12 @@ def _intents(text, p, no_visit=False):
     if _MONEY.search(text):
         add("discount")
         text = _MONEY.sub(" ", text)
+    if _FEE.search(text):
+        add("desk")
+        text = _FEE.sub(" ", text)
+    if _COLLECT.search(text):
+        add("desk")
+        text = _COLLECT.sub(" ", text)
     if _MISCONDUCT.search(text):
         add("misconduct")
         text = re.sub(r"\b(?:cancel|refuse|reject)\w*", " ", _MISCONDUCT.sub(" ", text), flags=re.I)
@@ -704,6 +732,8 @@ def _intents(text, p, no_visit=False):
         add("wrong_number")
     if _HUMAN.search(text):
         add("human")
+    if _TRUST.search(text) and "abuse" not in p.intents:
+        add("trust")
     if _INFO.search(text):
         add("info")
     if _OFF_TOPIC.search(text):

@@ -37,16 +37,22 @@ HANDOFF_AFTER_MIN = float(os.environ.get("HANDOFF_AFTER_MIN", "60"))
 QUIET_FROM = int(os.environ.get("QUIET_FROM", "21"))
 QUIET_TO = int(os.environ.get("QUIET_TO", "9"))
 
-# The LLM layer is off without a key; the deterministic parser then handles every message.
-LLM_ENABLED = _bool("LLM_ENABLED", True) and bool(os.environ.get("ANTHROPIC_API_KEY"))
-LLM_MODEL = os.environ.get("LLM_MODEL", "claude-opus-5-6")
-LLM_TIMEOUT = float(os.environ.get("LLM_TIMEOUT", "12"))
-# USD per million tokens (input, output).
-LLM_PRICES = {
-    "claude-opus-5-6": (4.0, 20.0),
-    "claude-sonnet-5-6": (2.0, 10.0),
-    "claude-haiku-5-5": (0.10, 0.50),
-}
+# The language model layer is off without a key; the rule-based parser then handles every message.
+# Both services have a free plan. They are tried in this order, so the second covers the first one's daily limit.
+_SERVICES = (
+    {"name": "groq", "key": os.environ.get("GROQ_API_KEY", "").strip(), "url": "https://api.groq.com/openai/v1/chat/completions",
+     "model": os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"), "extra": {"reasoning_effort": "low"}},
+    # data_collection=deny: only hosts that do not store or train on prompts may answer.
+    {"name": "openrouter", "key": os.environ.get("OPENROUTER_API_KEY", "").strip(), "url": "https://openrouter.ai/api/v1/chat/completions",
+     "model": os.environ.get("OPENROUTER_MODEL", "z-ai/glm-5.3:free"),
+     "extra": {"provider": {"data_collection": "deny", "require_parameters": True}, "reasoning": {"effort": "low"}}},
+)
+LLM_SERVICES = [s for s in _SERVICES if s["key"]] if _bool("LLM_ENABLED", True) else []
+# Free plans allow about 100 requests a day, so by default the model is asked only when the parser is unsure.
+LLM_ALWAYS = _bool("LLM_ALWAYS")
+LLM_TIMEOUT = float(os.environ.get("LLM_TIMEOUT", "6"))
+# USD per million tokens, input and output. Zero on the free plans.
+LLM_PRICE_IN, LLM_PRICE_OUT = float(os.environ.get("LLM_PRICE_IN", "0")), float(os.environ.get("LLM_PRICE_OUT", "0"))
 USD_INR = float(os.environ.get("USD_INR", "90"))
 # Three assumed prices, to be replaced with contract rates. Every message we send is counted, although WhatsApp
 # gives some replies free, and every case that reaches the desk costs about four minutes of a person's time.

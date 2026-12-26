@@ -9,7 +9,7 @@ _SPACED = re.compile(r"(?<!\d)(?:\d[\s-]?){9,13}\d(?!\d)")
 _LONG = re.compile(r"\d{5,}")
 _PIN = re.compile(r"(?<!\d)\d{3}\s\d{3}(?!\d)")
 _MAP = re.compile(r"(?:https?://)?\S*(?:maps?\.|/maps|goo\.gl)\S*", re.I)
-_KEY = re.compile(r"(tms_|sk-ant-|Bearer\s+)[\w-]+")
+_KEY = re.compile(r"(tms_|gsk_|sk-or-|Bearer\s+)[\w-]+")
 
 
 def mask(text, known=()):
@@ -49,5 +49,5 @@ def setup_logging():
     root.handlers[:] = [handler]
     root.setLevel(logging.INFO)
     # httpx logs full URLs at INFO; pincode lookups carry the pincode in the path.
-    for name in ("httpx", "httpx2", "httpcore", "anthropic"):
+    for name in ("httpx", "httpx2", "httpcore"):
         logging.getLogger(name).setLevel(logging.WARNING)

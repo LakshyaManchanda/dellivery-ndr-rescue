@@ -264,6 +264,8 @@ class Service:
         # Address text never leaves the process, and a plain STOP needs no model.
         if rules.address or nlu.has_address(text, awaiting) or nlu.may_hold_address(text) or "opt_out" in rules.intents:
             return rules
+        if not self.reader.services or not (self.reader.always or nlu.unsure(rules)):
+            return rules
         pending = None
         if agent.s["awaiting"] == "confirm":
             d = agent.draft
@@ -277,7 +279,7 @@ class Service:
         if usage.tokens_in:
             self.db.run("UPDATE conversations SET llm_in=llm_in+?, llm_out=llm_out+?, llm_inr=llm_inr+? WHERE id=?",
                         usage.tokens_in, usage.tokens_out, usage.inr, conv["id"])
-        return llm.combine(rules, read)
+        return llm.combine(rules, read, returning=bool(agent.draft.get("rto")))
 
     def _serviceable(self, conv, client, pin):
         try:
@@ -675,6 +677,6 @@ class Service:
             "waiting": len(queue), "auto_outreach": config.AUTO_OUTREACH, "quiet_now": self.quiet_hours(),
             "quiet_hours": [config.QUIET_FROM, config.QUIET_TO],
             "by_status": by("status"), "by_outcome": by("outcome"), "by_reason": by("reason"), "by_brand": by("brand"),
-            "llm": config.LLM_MODEL if self.reader.client else "off (rules only)",
+            "llm": self.reader.name,
             "poll": {k: str(v) if v else None for k, v in self.poll_state.items()},
         }

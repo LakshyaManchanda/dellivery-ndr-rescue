@@ -56,7 +56,7 @@ class Agent:
 
     def ctx(self):
         items = self.ndr.get("items") or [{}]
-        return {"brand": self.ndr.get("brand", ""), "item": items[0].get("name", "order"),
+        return {"brand": self.ndr.get("brand", ""), "awb": self.ndr.get("awb", ""), "item": items[0].get("name", "order"),
                 "amount": self.ndr.get("cod_amount", ""), "reason": reason(self.ndr.get("reason_code"), self.lang),
                 "name": ((self.ndr.get("customer") or {}).get("name") or "").split(" ")[0], "contact": config.OPS_CONTACT}
 
@@ -187,6 +187,9 @@ class Agent:
             prefix += self.t(TEXTS.get(kind, kind)) + " "
         if "discount" in i:
             prefix += self.t("no_promise")
+        if "trust" in i:
+            prefix += self.t("trust")
+            i.discard("info")
         if "no_visit" in i:
             if not self.s.get("disputed"):
                 prefix += self.t("no_visit")
@@ -221,7 +224,7 @@ class Agent:
             if (insist or (p.yes and not p.no)) and not changed and not (p.hedge and not insist) and "discount" not in i:
                 return self.commit(prefix)
             if not changed:
-                if p.map_link or "send_map" in i:
+                if p.map_link or i & {"send_map", "trust"}:
                     return self.reply(prefix + self.t("reconfirm", what=self.describe()))
                 if "discount" in i or "info" in i or "off_topic" in i:
                     lead = prefix if "discount" in i else self.t("info") if "info" in i else self.t("redirect")
@@ -237,6 +240,8 @@ class Agent:
             return self.progress(p, prefix)
 
         # ---- no new data
+        if "trust" in i and not i & {"no_visit", "discount"}:
+            return self.reply((prefix + self.question()) if self.s["awaiting"] not in (None, "closed") else prefix.strip())
         if p.map_link or "send_map" in i:
             if self.s["awaiting"] in (None, "closed"):
                 return self.reply(prefix.strip())
@@ -440,6 +445,10 @@ class Agent:
         r = d.get("reattempt")
         if problem:
             self.s["awaiting"] = "slot"
+            self.s["far"] = self.s.get("far", 0) + (problem == "bad_far")
+            if problem == "bad_far" and self.s["far"] == 2:  # they are away: repeating the same three days does not help
+                self.turn.status, self.turn.note = "needs_human", "customer wants a day we cannot book yet"
+                return self.reply(prefix + self.t("human"))
             return self.reply(prefix + self.t(problem, days=self.days()))
         if r is not None and not (r.get("date") and r.get("slot")):
             self.s["awaiting"] = "slot"

@@ -4,11 +4,10 @@ from datetime import datetime
 import pytest
 
 from app import config
-from app.llm import Reader
 from app.service import IST, Conflict
 
 from .helpers import World
-from .test_service import SpyClient, reading
+from .test_service import SpyClient, model, reading
 
 NIGHT = datetime(2026, 12, 22, 23, 40, tzinfo=IST)
 
@@ -106,7 +105,7 @@ def test_unknown_script_gets_an_honest_answer():
 
 
 def test_model_cannot_turn_a_complaint_into_a_return():
-    w = World(reader=Reader(SpyClient(reading(intents=["rto"], declines=True))))
+    w = World(reader=model(SpyClient(reading(intents=["rto"], declines=True))))
     w.chat("maine mana nahi kiya, courier jhooth bol raha hai")
     assert no_return_offered(w)
 
@@ -232,7 +231,7 @@ def test_map_link_goes_to_the_courier_and_never_into_the_address(link):
     s = w.chat(link, "Flat 302, Shanti Apartments, near SBI ATM, 560038", "yes", "tomorrow evening", "yes", reason="ADDRESS_ISSUE")
     assert s["address"]["line1"] == "Flat 302, Shanti Apartments" and link in w.sent("reattempt")["note"]
     spy = SpyClient(reading())
-    World(reader=Reader(spy)).chat(link, f"come here {link} tomorrow", reason="ADDRESS_ISSUE")
+    World(reader=model(spy)).chat(link, f"come here {link} tomorrow", reason="ADDRESS_ISSUE")
     assert not any("goo.gl" in p or "77.59" in p for p in spy.prompts)
 
 
@@ -240,3 +239,41 @@ def test_house_number_before_a_landmark_is_kept():
     w = World()
     a = w.chat("H.no 45 gali no 3 shiv mandir ke pass uttam nagar 110059", "haan", reason="ADDRESS_ISSUE")["address"]
     assert (a["line1"], a["landmark"], a["pincode"]) == ("H.no 45 gali no 3, uttam nagar", "shiv mandir", "110059")
+
+
+# ---------------------------------------------------------------- found on the live site, 26 December
+
+@pytest.mark.parametrize("text", [
+    "can I collect it from your office", "I will pick it up from the hub", "main khud aakar le lunga hub se", "nearest branch address bhejo, I will come",
+    "can I exchange the size", "is there any extra charge for redelivery", "delivery charge kitna lagega dobara"])
+def test_questions_only_the_desk_can_answer(text):
+    w = World()
+    s = w.chat(text)
+    assert (w.conv["status"], w.conv["note"]) == ("needs_human", "customer asks something only a person can decide"), w.conv["note"]
+    assert len(s["timeline"]) == 1
+
+
+@pytest.mark.parametrize("text", ["he took extra charge", "delivery boy asked extra 50 rs", "courier ne extra paise mange"])
+def test_extra_money_is_still_misconduct(text):
+    w = World()
+    w.chat(text)
+    assert "misconduct" in w.conv["note"]
+
+
+@pytest.mark.parametrize("text", ["my office is near the hub cafe, come tomorrow evening", "come to my office tomorrow evening", "tomorrow evening, I will take it at the office"])
+def test_an_office_address_is_not_a_pickup(text):
+    w = World()
+    w.chat(text)
+    assert w.conv["status"] == "active"
+
+
+def test_a_customer_who_is_away_reaches_a_person():
+    w = World()
+    w.chat("I am out of station till 5 January", "after 5 January only")
+    assert w.conv["status"] == "needs_human" and w.conv["note"] == "customer wants a day we cannot book yet"
+
+
+def test_paying_by_card_at_the_door_is_not_an_online_payment():
+    w = World()
+    w.chat("I want to pay by card at the door")
+    assert not w.conv["state"]["draft"].get("prepaid")

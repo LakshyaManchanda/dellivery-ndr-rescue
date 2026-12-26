@@ -16,7 +16,8 @@ class World:
     def __init__(self, now=TUESDAY, reader=None, **faults):
         self.now, self.slept = now, 0.0
         self.tms = FakeTMS(now.date(), **faults)
-        self.svc = Service(DB(":memory:"), self.client, reader or Reader(), lambda: self.now)
+        # No services: tests never call a real model, even on a computer where a key is set.
+        self.svc = Service(DB(":memory:"), self.client, reader or Reader(services=[]), lambda: self.now)
 
     def client(self, key="k", rpm=10**6, **kw):
         limiter = RateLimiter(rpm, clock=lambda: self.slept, sleep=self.sleep)

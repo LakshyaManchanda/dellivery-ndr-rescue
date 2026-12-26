@@ -2,13 +2,13 @@ import json
 import logging
 import threading
 from datetime import timedelta
-from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app import config, nlu, privacy
-from app.llm import Reader, Reading, combine
+from app.llm import SCHEMA, Reader, Reading, combine
 from app.main import create_app
 from app.service import Conflict
 
@@ -190,14 +190,26 @@ def test_metrics():
 # ---------------------------------------------------------------- safety
 
 class SpyClient:
-    def __init__(self, result=None, error=None):
-        self.prompts, self.messages, self.result, self.error = [], self, result, error
+    """Stands in for the HTTP client of the language model service."""
+    def __init__(self, result=None, error=None, status=200, headers=None):
+        self.prompts, self.urls, self.result, self.error, self.status, self.headers = [], [], result, error, status, headers
 
-    def parse(self, **kw):
-        self.prompts.append(json.dumps(kw["messages"], ensure_ascii=False) + kw["system"])
+    def post(self, url, headers, json):
+        self.urls.append(url)
+        self.prompts.append(" ".join(m["content"] for m in json["messages"]))
         if self.error:
             raise self.error
-        return SimpleNamespace(stop_reason="end_turn", parsed_output=self.result, usage=SimpleNamespace(input_tokens=900, output_tokens=60))
+        content = self.result if isinstance(self.result, str) else self.result.model_dump_json() if self.result else ""
+        return httpx.Response(self.status, headers=self.headers, json={
+            "choices": [{"message": {"content": content}}], "usage": {"prompt_tokens": 900, "completion_tokens": 60}})
+
+
+GROQ = {"name": "groq", "key": "gsk_test", "url": "http://groq", "model": "m", "extra": {}}
+OPENROUTER = {**GROQ, "name": "openrouter", "url": "http://openrouter"}
+
+
+def model(spy, *services, always=True):
+    return Reader(spy, list(services) or [GROQ], always)
 
 
 def reading(**kw):
@@ -206,7 +218,7 @@ def reading(**kw):
 
 def test_no_pii_reaches_the_llm():
     spy = SpyClient(reading())
-    w = World(reader=Reader(spy))
+    w = World(reader=model(spy))
     w.chat("I am Kavya Sharma, call 91670 21521 or +91 9876543210, mail k.s@x.in", "I stay near Hanuman temple", "108, Civil Lines", "Flat 9, Rose Street 560038",
            "Rose Street wala ghar", "my upi is kavya@okaxis", "560 038", reason="ADDRESS_ISSUE")
     sent = " ".join(spy.prompts).lower()
@@ -215,15 +227,16 @@ def test_no_pii_reaches_the_llm():
         assert secret not in sent, secret
 
 
-def test_llm_reading_is_used_and_costed():
-    w = World(reader=Reader(SpyClient(reading(intents=["want"], delivery_date="2026-12-24", slot="evening"))))
+def test_llm_reading_is_used_and_costed(monkeypatch):
+    monkeypatch.setattr(config, "LLM_PRICE_IN", 1.0)
+    w = World(reader=model(SpyClient(reading(intents=["want"], delivery_date="2026-12-24", slot="evening"))))
     w.chat("the day my cousin arrives, after sunset")
     assert w.conv["state"]["draft"]["reattempt"] == {"date": "2026-12-24", "slot": "evening"}
-    assert w.svc.metrics()["cost_inr"] > 0
+    assert w.svc.metrics()["cost_parts"]["model"] > 0
 
 
 def test_llm_cannot_book_an_invalid_date_or_force_a_yes():
-    w = World(reader=Reader(SpyClient(reading(delivery_date="2026-12-27", slot="evening", confirms=True))))
+    w = World(reader=model(SpyClient(reading(delivery_date="2026-12-27", slot="evening", confirms=True))))
     w.chat("ok", "ok")
     assert not [c for c in w.tms.calls if c[0] == "POST"]
     rules = nlu.understand("no no, not correct", w.now.date())
@@ -231,8 +244,56 @@ def test_llm_cannot_book_an_invalid_date_or_force_a_yes():
 
 
 def test_llm_failure_falls_back_to_rules():
-    w = World(reader=Reader(SpyClient(error=TimeoutError())))
+    w = World(reader=model(SpyClient(error=TimeoutError())))
     assert w.chat("tomorrow evening", "yes")["next_attempt"]
+
+
+def test_llm_is_asked_only_when_the_parser_is_unsure():
+    spy = SpyClient(reading())
+    w = World(reader=model(spy, always=False))
+    w.chat("tomorrow evening", "yes")
+    assert not spy.prompts and w.conv["status"] == "resolved"
+    w.chat("the day my cousin arrives")
+    assert len(spy.prompts) == 1
+
+
+def test_llm_over_its_limit_is_left_alone_and_the_second_service_is_asked():
+    spy = SpyClient(status=429, headers={"retry-after": "120"})
+    w = World(reader=model(spy, GROQ, OPENROUTER))
+    assert w.chat("tomorrow evening", "yes")["next_attempt"]
+    assert spy.urls == ["http://groq", "http://openrouter"]  # nobody is asked again on the second message
+
+
+@pytest.mark.parametrize("answer", ["", "not json", '{"intents": ["pay_me"]}', "[]"])
+def test_unusable_llm_answer_falls_back_to_rules(answer):
+    w = World(reader=model(SpyClient(answer)))
+    assert w.chat("tomorrow evening", "yes")["next_attempt"]
+
+
+def test_llm_alone_cannot_confirm_a_return():
+    spy = SpyClient(reading(confirms=True))
+    w = World(reader=model(spy, always=False))
+    assert w.chat("I do not want this order", "go for that one")["status"] != "RTO_CONFIRMED" and spy.prompts
+    assert w.svc.customer_message(w.cid, "yes") and w.tms.ships[w.conv["awb"]]["status"] == "RTO_CONFIRMED"
+
+
+def test_llm_schema_matches_what_we_validate():
+    assert set(SCHEMA["properties"]) == set(SCHEMA["required"]) == set(Reading.model_fields)
+
+
+@pytest.mark.parametrize("text", ["Is this a scam?", "How do I know you are real", "is this message genuine", "yeh fraud to nahi hai", "asli ho ya nakli", "bharosa kaise karun", "क्या यह फ्रॉड है?", "धोखा तो नहीं है", "இது மோசடியா?"])
+def test_a_worried_customer_gets_a_way_to_check(text):
+    w = World()
+    s = w.chat(*[text] * 5)
+    assert all("DLV" in r[0] and "OTP" in r[0] for r in w.replies) and w.conv["status"] == "active" and not s["next_attempt"]
+
+
+def test_doubt_does_not_confirm_a_booking():
+    w = World()
+    s = w.chat("tomorrow evening", "is this real?")
+    assert not s["next_attempt"] and "OTP" in w.replies[1][0]
+    w.svc.customer_message(w.cid, "yes")
+    assert s["next_attempt"]
 
 
 def test_logs_are_masked():

@@ -1,6 +1,7 @@
 """Play the 300 sample conversations end to end and score what the TMS ends up holding.
 
-    python scripts/eval.py            # rules only, or with the language model if ANTHROPIC_API_KEY is set
+    python scripts/eval.py            # rules only
+    python scripts/eval.py --model    # also ask the configured language model when the rules are unsure
     python scripts/eval.py --faults   # the same, on a TMS that fails and loses responses
 """
 import argparse
@@ -17,14 +18,15 @@ sys.path.insert(0, str(ROOT))
 sys.stdout.reconfigure(encoding="utf-8")
 
 from app import config  # noqa: E402
+from app.llm import Reader  # noqa: E402
 from tests.helpers import World  # noqa: E402
 
 WRITES = {"REATTEMPT_SCHEDULED", "ADDRESS_UPDATED", "PAYMENT_LINK_SENT", "RTO_CONFIRMED", "CUSTOMER_OPTED_OUT"}
 
 
 def play(args):
-    case, faults, seed = args
-    w = World(seed=seed, **({"fail": 0.15, "lose": 0.3} if faults else {}))  # starts on a Tuesday
+    case, faults, seed, reader = args
+    w = World(seed=seed, reader=reader, **({"fail": 0.15, "lose": 0.3} if faults else {}))  # starts on a Tuesday
     s = w.chat(*case["customer_turns"], reason=case["reason_code"], brand=case["brand"], city=case["city"],
                lang=case["language"] if seed % 2 else None)
     if not case["customer_turns"]:
@@ -64,19 +66,21 @@ def play(args):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--faults", action="store_true")
+    ap.add_argument("--model", action="store_true")
     a = ap.parse_args()
+    reader = Reader() if a.model else Reader(services=[])
     samples = ROOT / "data/sample_conversations.jsonl"
     if not samples.exists():
         sys.exit("Copy sample_conversations.jsonl from the client pack into data/ first. It is not published in this repo.")
     cases = [json.loads(line) for line in samples.read_text(encoding="utf-8").splitlines()]
     with ThreadPoolExecutor(8) as pool:
-        results = list(pool.map(play, [(c, a.faults, i) for i, c in enumerate(cases)]))
+        results = list(pool.map(play, [(c, a.faults, i, reader) for i, c in enumerate(cases)]))
     groups = defaultdict(lambda: [0, 0])
     for case, ok, *_ in results:
         for key in (("outcome", case["gold"]["action"]), ("language", case["language"])):
             groups[key][0] += ok
             groups[key][1] += 1
-    print(f"Reader: {config.LLM_MODEL if config.LLM_ENABLED else 'rules only'}; TMS faults: {'on' if a.faults else 'off'}\n")
+    print(f"Reader: {reader.name}; TMS faults: {'on' if a.faults else 'off'}\n")
     for (kind, name), (ok, n) in sorted(groups.items()):
         print(f"  {kind:9} {name:15} {ok:3}/{n}")
     n, good = len(results), sum(r[1] for r in results)

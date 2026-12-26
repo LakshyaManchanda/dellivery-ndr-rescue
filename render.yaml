@@ -17,5 +17,7 @@ services:
         generateValue: true
       - key: TMS_API_KEY
         sync: false
-      - key: ANTHROPIC_API_KEY
+      - key: GROQ_API_KEY         # optional, free plan
+        sync: false
+      - key: OPENROUTER_API_KEY   # optional, free plan, asked when the first one is over its limit
         sync: false
