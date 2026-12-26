@@ -82,18 +82,18 @@ class Service:
         self.db.run("INSERT INTO events(conv_id,awb,kind,detail,at) VALUES(?,?,?,?,?)",
                     conv["id"], conv["awb"], kind, privacy.mask(detail, privacy.known_pii(conv["ndr"])), _iso(self.now()))
 
-    def send(self, conv, text, sender="agent"):
+    def send(self, conv, text, sender="agent", via=None):
         """The only way a message reaches a customer. The opt-out check cannot be bypassed."""
         row = self.db.one("SELECT status FROM conversations WHERE id=?", conv["id"])
         if row["status"] == "opted_out":
             raise Conflict("customer opted out")
         now = _iso(self.now())
-        self.db.run("INSERT INTO messages(conv_id,sender,text,at) VALUES(?,?,?,?)", conv["id"], sender, text, now)
+        self.db.run("INSERT INTO messages(conv_id,sender,text,at,via) VALUES(?,?,?,?,?)", conv["id"], sender, text, now, via)
         self.db.update_conv(conv["id"], last_agent_at=now)
         return text
 
     def messages(self, conv_id, after=0):
-        return self.db.all("SELECT id,sender,text,at FROM messages WHERE conv_id=? AND id>? ORDER BY id", conv_id, after)
+        return self.db.all("SELECT id,sender,text,at,via FROM messages WHERE conv_id=? AND id>? ORDER BY id", conv_id, after)
 
     @staticmethod
     def _phone_hash(ndr):
@@ -190,16 +190,19 @@ class Service:
         return conv_id, [text]
 
     # ------------------------------------------------------------ customer messages
-    def customer_message(self, conv_id, text):
+    def customer_message(self, conv_id, text, via=None):
         """Process one message to completion, including TMS writes. Returns the replies."""
         text = (text or "").strip()[:2000]
         with self.lock(conv_id):
             conv = self.conv(conv_id)
             now = self.now()
-            self.db.run("INSERT INTO messages(conv_id,sender,text,at) VALUES(?,?,?,?)", conv_id, "customer", text, _iso(now))
+            self.db.run("INSERT INTO messages(conv_id,sender,text,at,via) VALUES(?,?,?,?,?)", conv_id, "customer", text, _iso(now), via)
             self.db.update_conv(conv_id, last_customer_at=_iso(now))
             if not text or conv["status"] == "opted_out":
                 return []
+            if conv["status"] == "needs_human" and (conv["note"] or "").startswith(("no reply", "no answer")):
+                conv["status"] = "active"  # the desk was waiting for exactly this: they answered
+                self.db.update_conv(conv_id, status="active", note=None)
             # The agent speaks in conv.lang (English until the customer shows otherwise).
             lang = nlu.detect_language(text, conv["lang"]) or "en"
             if lang != conv["lang"]:
@@ -221,7 +224,7 @@ class Service:
                 replies = [t for t in replies + agent.finished(results) if t]
                 replies = ["\n".join(replies)] if replies else []
             for r in replies:
-                self.send(conv, r)
+                self.send(conv, r, via=via)
             self._finish_turn(conv, agent, turn, results)
             return replies
 
@@ -466,10 +469,19 @@ class Service:
                     except Conflict:
                         pass
             elif quiet >= timedelta(minutes=config.HANDOFF_AFTER_MIN):
+                call = voice.row(self, c["id"])
+                if config.VOICE_CALLS and not call:
+                    try:
+                        voice.place(self, c["id"])
+                    except Conflict:
+                        pass
+                    continue
+                if call and (call["status"] in voice.LIVE or now - _parse(call["ended_at"]) < timedelta(minutes=config.HANDOFF_AFTER_MIN)):
+                    continue
                 with self.lock(c["id"]):
                     conv = self.conv(c["id"])
                     if conv["status"] == "active" and conv["last_customer_at"] == c["last_customer_at"]:
-                        note = "no reply after one reminder"
+                        note = "no reply after one reminder" + (" and one call" if call else "")
                         self.db.update_conv(c["id"], status="needs_human", note=note)
                         self.event(conv, "flagged", note)
 
@@ -605,7 +617,7 @@ class Service:
         last_poll = None
         while not self.stop_event.wait(config.TICK_SECONDS if last_poll else 1):
             now = self.now()
-            jobs = [lambda: self.flush_outbox(due_only=True), self.run_reminders]
+            jobs = [lambda: self.flush_outbox(due_only=True), lambda: voice.expire(self), self.run_reminders]
             if last_poll is None or (now - last_poll).total_seconds() >= config.POLL_SECONDS:
                 jobs.append(self.poll)
                 last_poll = now
@@ -645,8 +657,10 @@ class Service:
         fast = sum(_parse(r["created_at"]) - r["failed_at"] <= half_hour for r in rows)
         queue = [_parse(x["attempted_at"]) for x in self.db.all("SELECT attempted_at FROM ndrs WHERE handled=0")]
         late = sum(now - at > half_hour for at in queue)
-        sent = self.db.one("SELECT COUNT(*) n FROM messages WHERE sender<>'customer'")["n"]
-        cost = {"messages": sent * config.WA_MESSAGE_INR, "model": sum(r["llm_inr"] for r in rows), "desk": len(with_desk) * config.DESK_CASE_INR}
+        sent = self.db.one("SELECT COUNT(*) n FROM messages WHERE sender<>'customer' AND via IS NULL")["n"]
+        calls = self.db.all("SELECT conv_id,answered_at FROM calls")
+        answered = [c for c in calls if c["answered_at"]]
+        cost = {"messages": sent * config.WA_MESSAGE_INR, "calls": len(answered) * config.CALL_INR, "model": sum(r["llm_inr"] for r in rows), "desk": len(with_desk) * config.DESK_CASE_INR}
         total = sum(cost.values())
         by = lambda key: {k: sum(1 for r in rows if (r[key] or "none") == k) for k in sorted({r[key] or "none" for r in rows})}
         disputes = self.db.all("SELECT d.status,d.city FROM disputes d")
@@ -671,6 +685,7 @@ class Service:
             "contacted_within_30_min_pct": pct(fast, len(rows) + late),
             "cost_inr": round(total, 2), "cost_parts": {k: round(v, 2) for k, v in cost.items()}, "desk_cases": len(with_desk),
             "cost_per_rescued_inr": round(total / len(rescued), 2) if rescued else None,
+            "calls": len(calls), "calls_answered": len(answered),
             "disputed": len(disputes), "disputes_open": sum(d["status"] in ("open", "asked") for d in disputes),
             "disputes_no_proof": sum(d["status"] == "no_proof" for d in disputes),
             "disputes_by_place": sorted((p for p in places.values() if p["disputed"]), key=lambda p: -p["disputed"])[:8],
@@ -680,3 +695,6 @@ class Service:
             "llm": self.reader.name,
             "poll": {k: str(v) if v else None for k, v in self.poll_state.items()},
         }
+
+
+from . import voice  # noqa: E402  (voice builds on the names above)

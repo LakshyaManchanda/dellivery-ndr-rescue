@@ -11,7 +11,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, demo, preview, privacy
+from . import config, demo, preview, privacy, voice
 from .service import Conflict, NotFound, Service
 from .tms import TMSRejected, TMSUnavailable
 
@@ -31,6 +31,10 @@ class TextIn(BaseModel):
 
 class LangIn(BaseModel):
     lang: str = Field(max_length=10)
+
+
+class KeyIn(BaseModel):
+    key: str = Field(pattern=r"^[0-9*]$")
 
 
 class DisputeIn(BaseModel):
@@ -155,7 +159,21 @@ def create_app(service=None, eval_hooks=None, background=True):
 
     @app.get("/api/chat/{token}")
     def chat_read(token: str, after: int = 0):
-        return svc.chat_view(by_token(token), after)
+        conv_id = by_token(token)
+        return {**svc.chat_view(conv_id, after), "ringing": voice.screen(svc, conv_id)}
+
+    @app.post("/api/chat/{token}/call/answer")
+    def call_answer(token: str):
+        return voice.answer(svc, by_token(token))
+
+    @app.post("/api/chat/{token}/call/press")
+    def call_press(token: str, body: KeyIn):
+        return voice.press(svc, by_token(token), body.key)
+
+    @app.post("/api/chat/{token}/call/end")
+    def call_end(token: str):
+        voice.hang_up(svc, by_token(token))
+        return {"ok": True}
 
     @app.post("/api/chat/{token}/language")
     def chat_language(token: str, body: LangIn):
@@ -218,7 +236,7 @@ def create_app(service=None, eval_hooks=None, background=True):
                                  "resolved_at", "reminded_at", "llm_inr")},
             "disputed": bool(c["state"].get("disputed")), "dispute": svc.dispute_view(c), "booked": c["state"].get("done", {}).get("reattempt"),
             "draft": c["state"].get("draft") or {}, "last_customer_at": c["last_customer_at"],
-            "chat_url": f"/c/{c['token']}",
+            "chat_url": f"/c/{c['token']}", "call": (voice.row(svc, conv_id) or {}).get("status"), "calls_on": config.VOICE_CALLS,
             "customer": {"name": customer.get("name"), "phone": privacy.mask_phone(customer.get("phone"))},
             "shipment": {k: ndr.get(k) for k in ("attempt_no", "attempted_at", "courier_remark", "cod_amount", "items", "address")},
             "messages": svc.messages(conv_id),
@@ -265,6 +283,11 @@ def create_app(service=None, eval_hooks=None, background=True):
     @app.post("/api/ops/conversations/{conv_id}/remind", dependencies=[Depends(ops_write)])
     def remind(conv_id: str):
         svc.remind(conv_id)
+        return {"ok": True}
+
+    @app.post("/api/ops/conversations/{conv_id}/call", dependencies=[Depends(ops_write)])
+    def call(conv_id: str):
+        voice.place(svc, conv_id, by="desk")
         return {"ok": True}
 
     @app.post("/api/ops/conversations/{conv_id}/action", dependencies=[Depends(ops_write)])

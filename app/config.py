@@ -35,6 +35,12 @@ TICK_SECONDS = float(os.environ.get("TICK_SECONDS", "15"))
 REMINDER_AFTER_MIN = float(os.environ.get("REMINDER_AFTER_MIN", "60"))
 HANDOFF_AFTER_MIN = float(os.environ.get("HANDOFF_AFTER_MIN", "60"))
 
+# One automatic call after an unanswered reminder. It rings on the customer's page; no phone company is involved.
+VOICE_CALLS = _bool("VOICE_CALLS")
+CALL_RING_SECONDS = float(os.environ.get("CALL_RING_SECONDS", "45"))
+# Assumed price of one answered call of about a minute.
+CALL_INR = float(os.environ.get("CALL_INR", "1"))
+
 # No first message or reminder is sent between these hours (IST). Replies to a customer who writes are always sent.
 QUIET_FROM = int(os.environ.get("QUIET_FROM", "21"))
 QUIET_TO = int(os.environ.get("QUIET_TO", "9"))

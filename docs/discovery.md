@@ -29,11 +29,11 @@ What the 2,000 events say: not reachable 38%, address issue 23%, asked for later
 The console's "rescued" means *a new visit is booked in the TMS*. A saved address alone does not count, and rescued does not mean delivered. Times run from the failed attempt, and silent customers count against us. The sandbox has no delivery results, so RTO rate and re-attempt success can only be measured in the pilot.
 
 ## Scope
-**In:** all five failure reasons; English, Hinglish, Hindi and Tamil; new slot, corrected address with pincode check, switch to prepaid, return; one reminder, then the desk; STOP; console with takeover; settings per brand.
+**In:** all five failure reasons; English, Hinglish, Hindi and Tamil; new slot, corrected address with pincode check, switch to prepaid, return; one reminder, one voice call, then the desk; STOP; console with takeover; settings per brand.
 
 **Out, and why**
 - *Real WhatsApp numbers.* Business verification and template approval take longer than 5 days, and brands must have customer opt-in. The web chat uses the same message path, but WhatsApp adds rules: approved templates to start, free text only within 24 hours of a reply.
-- *Voice calls.* Needs a telephony contract and consent review. Non-repliers go to the desk, which already calls.
+- *Calls to a phone line.* Need a telephony contract and consent review. The voice call rings on the customer's web page instead, with the same menu a phone line would use.
 - *Refunds, discounts, complaints.* The desk handles these. The agent says no to the first two.
 - *Changing courier routes.* We give the TMS a slot; routing stays as it is.
 

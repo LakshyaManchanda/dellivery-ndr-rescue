@@ -107,7 +107,7 @@ class SampleTMS(FakeTMS):
 
 
 def _clear(db, tenant):
-    for table in ("messages", "events", "outbox", "disputes"):
+    for table in ("messages", "events", "outbox", "disputes", "calls"):
         db.run(f"DELETE FROM {table} WHERE conv_id IN (SELECT id FROM conversations WHERE tenant=?)", tenant)
     db.run("DELETE FROM conversations WHERE tenant=?", tenant)
 

@@ -15,6 +15,8 @@ services:
         generateValue: true
       - key: DEMO_PASSWORD        # public demo: shown on the front page, replaces OPS_PASSWORD, loads sample cases. Remove for real use
         value: "1234"
+      - key: VOICE_CALLS
+        value: "1"
       - key: WEBHOOK_SECRET
         generateValue: true
       - key: TMS_API_KEY

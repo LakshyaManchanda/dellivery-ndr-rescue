@@ -12,6 +12,8 @@ Open [the live demo](https://ndr-rescue-54b3.onrender.com/) and choose **Open th
 
 The desk opens with sample cases so there is something to explore. The customers are made up and the cases are marked as samples. The replies are the ones the agent gives. The numbers on the overview describe these samples and are not pilot results.
 
+To hear the voice call, open the case of **Farah Khan**, choose **Open customer chat**, go back to the desk and choose **Start the voice call**. The chat page rings for 45 seconds. Edge has the best voices for Hindi and Tamil.
+
 ## Contents
 
 1. [The problem](#the-problem)
@@ -56,7 +58,8 @@ Only 13% are refusals. Most of the rest can, in principle, still be delivered.
 * Shows the exact day, slot or address and waits for a **yes** before anything is saved.
 * Accepts a Google Maps link or a shared location, and passes it to the courier.
 * Passes on notes such as "leave it with the guard" or "I will pay by UPI at the door".
-* Sends **one reminder**. After that, the case goes to a person.
+* Sends **one reminder**. If that gets no reply, it makes **one voice call**. After that, the case goes to a person.
+* On the call, a voice reads the question and the customer answers with number keys, like any phone menu. The same confirmation and the same single TMS write apply. Pressing star stops all calls and messages.
 * Replying STOP ends all messages.
 
 ### For the operations desk
@@ -143,7 +146,7 @@ The stack is Python, FastAPI, SQLite and httpx, with plain HTML, CSS and JavaScr
 
 If the TMS is down at step 6, the customer is told that the booking is **not confirmed yet**. The app keeps retrying in the background, in order, waiting longer each time, and tells the customer when it is done.
 
-For customers from the live feed, no first message or reminder goes out from 21:00 to 09:00 IST. Each phone number has only one active chat, so a second parcel waits for the first.
+For customers from the live feed, no first message, reminder or call goes out from 21:00 to 09:00 IST. Each phone number has only one active chat, so a second parcel waits for the first.
 
 ## Safety and privacy
 
@@ -195,11 +198,12 @@ The main settings are below. [.env.example](.env.example) and [app/config.py](ap
 | `EVAL_HOOKS` | off (on in `.env.example`) | Opens the endpoints for automated tests |
 | `AUTO_OUTREACH` | off | Contacts customers from the feed without a person starting it |
 | `REMINDER_AFTER_MIN` | 60 | Wait before the single reminder |
-| `HANDOFF_AFTER_MIN` | 60 | Wait after the reminder before the desk gets the case |
+| `VOICE_CALLS` | off (on in `.env.example` and `render.yaml`) | Makes one automatic call after an unanswered reminder |
+| `HANDOFF_AFTER_MIN` | 60 | Wait after the reminder before the call, or before the desk gets the case when calls are off |
 | `QUIET_FROM`, `QUIET_TO` | 21, 9 | Quiet hours, IST |
 | `GROQ_API_KEY`, `OPENROUTER_API_KEY` | none | Turns on the optional language model, tried in this order |
 | `LLM_ALWAYS` | off | Asks the model about every message, not only when the parser is unsure |
-| `WA_MESSAGE_INR`, `DESK_CASE_INR` | 0.15, 8 | Assumed prices used for cost per rescue |
+| `WA_MESSAGE_INR`, `CALL_INR`, `DESK_CASE_INR` | 0.15, 1, 8 | Assumed prices used for cost per rescue |
 
 Brand settings are in [app/brands.json](app/brands.json). A brand that is not listed uses `default`.
 
@@ -240,7 +244,7 @@ Results on 26 and 27 December 2026, with the rule-based parser only:
 
 | Check | Result |
 |---|---|
-| Automated tests | 332 of 332 passed |
+| Automated tests | 352 of 352 passed |
 | Sample conversations | 300 of 300 correct, no double writes |
 | Sample conversations with 15% errors and 30% lost replies | 300 of 300 correct, no double writes |
 | 112 new messages with typos, short forms and complaints | About 86 correct at first sight, judged by hand |
@@ -272,6 +276,7 @@ Things to know:
 app/            application code
   static/       front page, customer chat and desk
   fake_tms.py   stand-in TMS for tests and sample cases
+  voice.py      the one voice call
   demo.py       sample cases for the public demo
 docs/           discovery, TMS findings, design and walkthrough
 scripts/        evaluation and live sandbox check
@@ -296,7 +301,9 @@ tests/          automated tests
 ## Known gaps
 
 * The chat runs on the web. Real WhatsApp needs customer opt-in from the brands, approved templates, and free text only within 24 hours of the customer's last message.
-* There are no voice calls, and voice notes are not read.
+* The voice call rings on the customer's chat page, not on a phone line, so the page must be open. A real line needs a contract with a phone company and approval for automated calls. An address cannot be given by keypad, so the call asks for it in the chat.
+* The voice comes from the customer's own browser. Edge has English, Hindi and Tamil. Chrome on Windows had only English in our check. Without a voice, the words are shown to read.
+* Voice notes are not read.
 * A customer who is away for more than three days, wants to collect the parcel or wants an exchange goes to the desk, because the TMS cannot book any of these.
 * Native speakers have not yet checked the Hindi and Tamil wording.
 * The feed does not name the courier hub, so disputes are grouped by city.

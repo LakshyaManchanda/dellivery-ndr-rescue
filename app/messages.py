@@ -350,3 +350,44 @@ def reason(code, lang):
 
 def say(lang, key, **kw):
     return T[lang][key].format(**kw)
+
+
+# The voice call. Short sentences, because they are heard once. Labels come from UI, so call and chat use the same words.
+CALL = {
+"en": {
+  "calling": "Dellivery is calling", "about": "About your {brand} order", "answer": "Answer", "decline": "Not now", "end": "End call", "again": "Hear it again",
+  "no_voice": "Your device has no voice for this language. Please read the words here.",
+  "hello": "Hello, this is an automatic call from Dellivery about your {brand} order, {item}. We could not deliver it. We never ask for an OTP or card number.",
+  "option": "Press {key}: {label}.", "star": "Press star to stop all calls and messages.", "pay": "How would you like to pay?",
+  "check": "Please check: {what}.", "sorry": "We are sorry. We will ask the courier for proof of the visit.", "wrong_key": "That key does nothing here.",
+  "address": "We need your full address. Please write it in the chat after this call.", "team": "A person from our team will contact you.",
+  "booked": "Done. We will try again on {date}, {slot}.", "returned": "Done. The order will go back to {brand}.",
+  "stopped": "Understood. You will not get any more calls or messages about this.", "bye": "Thank you. Goodbye."},
+"hinglish": {
+  "calling": "Dellivery se call hai", "about": "Aapke {brand} order ke baare mein", "answer": "Uthaiye", "decline": "Abhi nahi", "end": "Call khatam karein", "again": "Phir se sunein",
+  "no_voice": "Aapke device mein is bhasha ki awaaz nahi hai. Kripya yahan padh lijiye.",
+  "hello": "Namaste, yeh Dellivery ki automatic call hai, aapke {brand} order ke baare mein, {item}. Hum ise deliver nahi kar paye. Hum OTP ya card number kabhi nahi maangte.",
+  "option": "{label}, iske liye {key} dabaiye.", "star": "Saari calls aur message band karne ke liye star dabaiye.", "pay": "Aap kaise pay karna chahenge?",
+  "check": "Check kar lijiye: {what}.", "sorry": "Maaf kijiye. Hum courier se visit ka proof maangenge.", "wrong_key": "Yeh button yahan kaam nahi karta.",
+  "address": "Humein aapka poora address chahiye. Kripya is call ke baad chat mein likh dijiye.", "team": "Hamari team se koi aapse contact karega.",
+  "booked": "Ho gaya. Hum {date}, {slot} ko dobara aane ki koshish karenge.", "returned": "Ho gaya. Order {brand} ko wapas jayega.",
+  "stopped": "Theek hai. Is baare mein ab koi call ya message nahi aayega.", "bye": "Dhanyavaad. Namaste."},
+"hi": {
+  "calling": "Dellivery से कॉल है", "about": "आपके {brand} ऑर्डर के बारे में", "answer": "उठाइए", "decline": "अभी नहीं", "end": "कॉल ख़त्म करें", "again": "फिर से सुनें",
+  "no_voice": "आपके डिवाइस में इस भाषा की आवाज़ नहीं है। कृपया यहाँ पढ़ लीजिए।",
+  "hello": "नमस्ते, यह Dellivery की ऑटोमैटिक कॉल है, आपके {brand} ऑर्डर के बारे में, {item}। हम इसे पहुँचा नहीं पाए। हम OTP या कार्ड नंबर कभी नहीं माँगते।",
+  "option": "{label}, इसके लिए {key} दबाइए।", "star": "सभी कॉल और संदेश बंद करने के लिए स्टार दबाइए।", "pay": "आप भुगतान कैसे करना चाहेंगे?",
+  "check": "कृपया जाँच लीजिए: {what}।", "sorry": "माफ़ कीजिए। हम कूरियर से आने का सबूत माँगेंगे।", "wrong_key": "यह बटन यहाँ काम नहीं करता।",
+  "address": "हमें आपका पूरा पता चाहिए। कृपया इस कॉल के बाद चैट में लिख दीजिए।", "team": "हमारी टीम से कोई आपसे संपर्क करेगा।",
+  "booked": "हो गया। हम {date}, {slot} को दोबारा आने की कोशिश करेंगे।", "returned": "हो गया। ऑर्डर {brand} को वापस जाएगा।",
+  "stopped": "ठीक है। इस बारे में अब कोई कॉल या संदेश नहीं आएगा।", "bye": "धन्यवाद। नमस्ते।"},
+"ta": {
+  "calling": "Dellivery அழைக்கிறது", "about": "உங்கள் {brand} ஆர்டர் பற்றி", "answer": "எடுக்கவும்", "decline": "இப்போது வேண்டாம்", "end": "அழைப்பை முடிக்க", "again": "மீண்டும் கேட்க",
+  "no_voice": "உங்கள் சாதனத்தில் இந்த மொழிக்கான குரல் இல்லை. இங்கே படித்துக்கொள்ளுங்கள்.",
+  "hello": "வணக்கம், இது Dellivery-யின் தானியங்கி அழைப்பு, உங்கள் {brand} ஆர்டர் பற்றி, {item}. எங்களால் டெலிவரி செய்ய முடியவில்லை. நாங்கள் OTP அல்லது கார்டு எண்ணைக் கேட்பதில்லை.",
+  "option": "{label}: எண் {key} அழுத்தவும்.", "star": "எல்லா அழைப்புகளையும் செய்திகளையும் நிறுத்த ஸ்டார் அழுத்தவும்.", "pay": "எப்படிச் செலுத்த விரும்புகிறீர்கள்?",
+  "check": "சரிபாருங்கள்: {what}.", "sorry": "மன்னிக்கவும். வந்ததற்கான ஆதாரத்தை கூரியரிடம் கேட்போம்.", "wrong_key": "இந்த எண் இங்கே வேலை செய்யாது.",
+  "address": "உங்கள் முழு முகவரி தேவை. இந்த அழைப்புக்குப் பிறகு சாட்டில் எழுதுங்கள்.", "team": "எங்கள் குழுவிலிருந்து ஒருவர் உங்களைத் தொடர்புகொள்வார்.",
+  "booked": "சரி. {date}, {slot} மீண்டும் வர முயற்சி செய்கிறோம்.", "returned": "சரி. ஆர்டர் {brand}-க்கு திருப்பி அனுப்பப்படும்.",
+  "stopped": "சரி. இது பற்றி இனி அழைப்போ செய்தியோ வராது.", "bye": "நன்றி. வணக்கம்."},
+}
