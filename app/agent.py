@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from . import config, nlu
+from . import config, nlu, questions
 from .messages import SLOT, day, reason, say
 
 # Last hour (IST) at which a slot can still be booked for the same day.
@@ -70,14 +70,17 @@ class Agent:
         self.turn.replies.append(text)
         return self.turn
 
-    def days(self):
+    def open_days(self):
         out = []
         for i in range(4):
             d = self.today + timedelta(days=i)
             if d.weekday() != 6 and (i or self.now.hour <= SAME_DAY_CUTOFF["evening"]):
                 out.append(d)
         out = [d for d in out if d.isoformat() not in self.s.get("avoid", [])] or out
-        return ", ".join(day(d, self.lang) for d in out)
+        return out
+
+    def days(self):
+        return ", ".join(day(d, self.lang) for d in self.open_days())
 
     def date_problem(self, d, slot=None):
         if d < self.today:
@@ -237,6 +240,22 @@ class Agent:
             self.turn.status, self.turn.note = "needs_human", "new instructions for a booked visit"
             return self.reply(prefix + self.t("human"))
 
+        # ---- a question or a remark: answer it, then carry on
+        quiet = not (p.date or p.slot or p.address or p.leave or p.map_link or p.too_far or p.avoid or p.choice
+                     or i & {"rto", "prepaid", "address_change", "no_visit", "discount", "door_upi", "address_ok"})
+        if p.wants_change and not p.ask and quiet and self.s["awaiting"] in ("open", "slot"):
+            p.ask = "days"
+        if p.ask in ("told", "help", "later", "why") and p.fed_up and self.s["awaiting"] == "address":
+            p.ask = ""  # the address step has its own answer
+        if p.ask and quiet:
+            agrees = self.s["awaiting"] == "confirm" and p.yes and not (p.no or p.hedge) and p.ask in questions.STILL_YES
+            if not agrees:
+                return self.answer(p, prefix)
+            if p.ask in ("call", "who"):
+                prefix += self.about(p.ask)
+        if p.ask in questions.ALWAYS and not (p.ask == "hour" and p.asks_visit and "reattempt" in self.s["done"]):
+            prefix += self.about(p.ask)
+
         # ---- a question about the visit that is booked: answer it from the booking
         booked = self.s["done"].get("reattempt")
         if p.asks_visit and booked and not d and booked["date"] >= self.today.isoformat() \
@@ -275,6 +294,9 @@ class Agent:
             if (insist or (p.yes and not p.no)) and not changed and not (p.hedge and not insist) and "discount" not in i:
                 return self.commit(prefix)
             if not changed:
+                if p.wants_change and "discount" not in i:
+                    self.s.update(awaiting="change", misses=0)
+                    return self.reply(prefix + self.t("ask_change"))
                 if p.map_link or i & {"send_map", "trust"}:
                     return self.reply(prefix + self.t("reconfirm", what=self.describe()))
                 if "discount" in i or "info" in i or "off_topic" in i:
@@ -340,6 +362,41 @@ class Agent:
             return self.missed(prefix + self.question(), soft=bool(wants))
         return self.missed(self.t("redirect") + self.question())
 
+    def about(self, topic):
+        if topic == "days":
+            return ""
+        paid = self.may_have_paid()
+        key = {"coins": "paid" if paid else "coins", "cash": "paid" if paid else "cash" if "prepaid" in self.allowed else "cost", "cost": "paid" if paid else "cost",
+               "home": "home_paid" if paid else "home"}.get(topic, topic)
+        return self.t("a_" + key, first=day(self.open_days()[0], self.lang))
+
+    def other_days(self, topic, visit):
+        """The days they could have instead, for someone who asks what is possible."""
+        if topic not in ("days", "urgent", "help") or not visit:
+            return ""
+        days = [d for d in self.open_days() if d.isoformat() != visit["date"] and (topic != "urgent" or d.isoformat() < visit["date"])]
+        return " " + self.t("a_days_booked", days=", ".join(day(d, self.lang) for d in days)) if days else ""
+
+    def answer(self, p, prefix):
+        """Answer the question, then say where the delivery stands or ask for what is still missing."""
+        done, waiting = self.s["done"], self.s["awaiting"]
+        if waiting == "confirm" and self.draft:
+            lead = "" if p.ask in ("when", "days", "urgent") else self.about(p.ask)
+            return self.reply(prefix + lead + self.t("reconfirm", what=self.describe()) + self.other_days(p.ask, self.draft.get("reattempt")))
+        if waiting in (None, "closed"):
+            if "rto" in done:
+                return self.reply(prefix + self.t("same_rto"))
+            booked = done.get("reattempt")
+            if booked and booked["date"] >= self.today.isoformat():
+                lead = "" if p.ask in ("when", "days", "urgent", "status", "help") else self.about(p.ask)
+                return self.reply(prefix + lead + self.t("same_reattempt", **self.when(booked)) + self.other_days(p.ask, booked))
+            self.s["awaiting"] = waiting = "open"
+        if p.ask == "days" and not self.draft.get("address"):
+            return self.reply(prefix + self.t("ask_when", days=self.days()))
+        if waiting == "change" and not self.draft:
+            self.s["awaiting"] = "open"
+        return self.missed(prefix + self.about(p.ask) + self.question(), soft=p.ask != "help")
+
     def offer_rto(self, prefix=""):
         if "rto" not in self.allowed:
             self.turn.status, self.turn.note = "needs_human", "customer refuses; returns not allowed for this brand"
@@ -359,8 +416,12 @@ class Agent:
         if "reattempt" in done and p.wants_change:
             self.s["awaiting"] = "change"
             return self.reply(prefix + self.t("ask_change"))
-        if "reattempt" in done and (p.intents & {"info", "want", "discount"}):
+        if "reattempt" in done and (p.intents & {"info", "want", "discount", "no_visit", "off_topic"} or p.empty):
             r = done["reattempt"]
+            if p.empty or "off_topic" in p.intents:
+                prefix += self.t("redirect")
+            elif "info" in p.intents and not prefix:
+                prefix = self.t("info")
             return self.reply(prefix + self.t("same_reattempt", date=day(date.fromisoformat(r["date"]), self.lang),
                                               slot=SLOT[self.lang][r["slot"]]))
         if p.empty or "off_topic" in p.intents:

@@ -124,6 +124,7 @@ flowchart TD
 |---|---|---|
 | TMS client | [app/tms.py](app/tms.py) | Retries, rate limit, paging, write keys |
 | Message reader | [app/nlu.py](app/nlu.py), [app/llm.py](app/llm.py) | Turns a message into intent, date, slot and address |
+| Customer questions | [app/questions.py](app/questions.py) | Spots common questions and remarks, such as "any update?" or "what if I am not home?", and holds the answers in four languages |
 | Conversation policy | [app/agent.py](app/agent.py) | Decides the next question or action |
 | Replies | [app/messages.py](app/messages.py) | Every reply, as a fixed template |
 | Service | [app/service.py](app/service.py) | Intake, saving, reminders, handover, disputes, metrics |
@@ -261,7 +262,7 @@ Results on 26 and 27 December 2026, with the rule-based parser only:
 | Hindi | 23 of 23 |
 | Tamil, in Tamil or English letters | 24 of 25 |
 | 112 earlier new messages with typos, short forms and complaints | About 86 correct at first try (77%), judged by hand |
-| Automated tests | 985 of 985 passed |
+| Automated tests | 1,270 of 1,270 passed |
 | The 300 sample conversations, as a regression check | 300 of 300, no double writes |
 | The same with 15% errors and 30% lost replies | 300 of 300, no double writes |
 | Real sandbox, through the live site | 10 of 10 on 27 December |

@@ -1,4 +1,5 @@
 """Every sentence the agent can say. Replies are templates, so no reply can invent a promise."""
+from .questions import ANSWERS
 
 SLOT = {
     "en": {"morning": "morning", "afternoon": "afternoon", "evening": "evening"},
@@ -328,6 +329,8 @@ T = {
   "ask_online": "ஆர்டரை ஆன்லைன் கட்டணத்திற்கு மாற்றலாமா, அல்லது வேறொரு நாள் பணமாகத் தருவீர்களா?",
   "and": ", ", "no_landmark": ""},
 }
+for _lang, _answers in ANSWERS.items():
+    T[_lang].update(_answers)
 # Shown under the opener when we do not know the customer's language.
 ANY_LANGUAGE = "\n\nहिंदी, Hinglish या தமிழ்: you can reply in your own language."
 

@@ -9,6 +9,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from . import questions
+
 DEVA, TAML = r"\u0900-\u097F", r"\u0B80-\u0BFF"
 
 
@@ -33,6 +35,7 @@ class Parsed:
     asks_visit: bool = False                       # "will it come today?": a question about the visit, not a new day
     no_late: bool = False                          # "do not call at midnight"
     wants_change: bool = False                     # "change the time", without saying to what
+    ask: str = ""                                  # what they ask or remark on, a topic of questions.py
     fed_up: bool = False                           # "why do you keep asking", "I don't know" in place of an address
 
     @property
@@ -49,6 +52,8 @@ def unsure(p):
     """The rules found nothing to act on, or signs that pull both ways. Only then is a language model worth asking."""
     if p.mixed or p.choice:
         return True
+    if p.ask:
+        return False  # we know the subject and have an answer for it
     if p.dates or p.slot or p.too_far or p.address or p.leave or p.map_link or p.avoid:
         return p.hedge
     clear = p.intents - {"want", "thanks", "off_topic", "info", "no_cash"}
@@ -88,11 +93,11 @@ _HINGLISH = rx(
     "kyu", "band", "tha", "thi", "hoon", "hun", "galat", "sahi", "theek", "thik", "accha", "acha", "kaun", "kab",
     "kahan", "batao", "lunga", "lungi", "loonga", "dunga", "do na", "tum", "aap", "hum", "paisa", "paise",
     "abhi", "baad", "baje", "aana", "aao", "jao", "raha", "rahe", "rahi", "koi", "yeh", "ye", "woh", "maine", "hua",
-    "kijiye", "dijiye", "pata", "bilkul", "zaroor", "dena", "lena", "rukiye", "ruko", "bolo", "naya", "agle", "hafte")
+    "kijiye", "dijiye", "pata", "bilkul", "zaroor", "dena", "lena", "rukiye", "ruko", "bolo", "kitn[aei]", "tak", "jaldi", "samajh", "samjha", "itn[aei]", "der", "kaise", "lag(?:ega|enge)", "naya", "agle", "hafte")
 _TANGLISH = rx(
     "naalai", "naalaiku", "naalaikku", "nalaiku", "nalaikku", "naalaki", "kaalai", "kaalaila", "kalaila", "maalai",
     "maalaila", "malaila", "madhiyam", "vendam", "venda", "vendaam", "vendum", "venum", "illa", "illai", "irukku",
-    "venam", "venaam", "pannunga", "pannidunga", "anuppunga", "vaanga", "aama", "aamaa", "enna", "epdi", "naan", "enakku", "pannala", "seri", "inime\\w*", "\\w+a+(?:dh|th)(?:ee|i)nga")
+    "venam", "venaam", "pannunga", "pannidunga", "anuppunga", "vaanga", "aama", "aamaa", "enna", "epdi", "naan", "enakku", "innum", "varala", "eppo", "evlo", "evalavu", "seekiram", "puriyala", "purila", "pannala", "seri", "inime\\w*", "\\w+a+(?:dh|th)(?:ee|i)nga")
 _ENGLISH = rx(
     "the", "is", "my", "please", "it", "it's", "i", "i'm", "want", "deliver", "can", "you", "what", "wrong", "need",
     "come", "don't", "not", "will", "was", "this", "send", "are", "have", "tomorrow", "works", "give", "me", "why",
@@ -618,6 +623,8 @@ _HUMAN = rx(
 # Only a person can answer these.
 _DESK = re.compile(
     r"\b(?:delivery (?:boy|guy|man|person|agent)|courier|driver|rider)(?:'?s| ka| ki)? (?:phone |mobile |contact )?(?:number|no|contact)\b(?! (?:nahi|one|two))"
+    r"|\bhow many (?:more )?(?:attempts?|tries|chances)\b|\bkitn[ie] (?:baar|attempts?) (?:aur|aaoge|aayenge|try|bach\w*|milega)\b|\bwill (?:it|the \w+|my \w+) (?:be |get )?(?:returned|sent back|cancell?ed|go back)\b|कितनी बार और"
+    r"|\b(?:can|could|may) (?:i|we) (?:come (?:and |to )?)?(?:pick|collect) (?:it|this|my \w+|the \w+)(?: up)?\b"
     r"|\bopen (?:it |the \w+ )?(?:and|&|n|to|then) (?:check|see)\b|\b(?:check|see|open|try) (?:it |the \w+ )?before (?:i )?pay\w*|\bopen box\b|\b(?:new|naya|another|alternate|other|dusra|doosra|different) (?:mobile |phone |contact )?(?:number|no)\b|\b(?:mera |my )?(?:number|no) (?:galat|wrong|change|badal)\w*|\bkhol ?(?:ke|kar) (?:dekh|check)\w*"
     r"|\b(?:half|part|partial|aadha|adha) (?:the )?(?:pay\w*|paisa|paise|amount|cash)\b|\b(?:instal?lments?|emi)\b"
     r"|(?:डिलीवरी बॉय|कूरियर).{0,8}नंबर|खोल ?कर (?:देख|चेक)|आधा (?:पैसा|पैसे|भुगतान)|திறந்து பார்|பாதி பணம்", re.I)
@@ -636,6 +643,7 @@ _EXTRA = r"(?:extra|zyada|jyada|jada|more (?:money|cash|than)|bribe|rishwat|tip|
 _ASKED = r"(?:ask\w*|demand\w*|want(?:s|ed)|took|charg\w*|ma+ng\w*|le (?:liya|raha|liye)|liy[ae]|told|said|bola|bol raha|insist\w*)"
 _MISCONDUCT = re.compile(
     rf"\b{_ASKED}\b[^.!?\n]{{0,40}}\b(?:{_EXTRA}|otp)\b|\b(?:{_EXTRA}|otp)\b[^.!?\n]{{0,30}}\b{_ASKED}\b"
+    r"|\b(?:he|she|they|courier|driver|rider|boy|guy|man) (?:has |had )?(?:asked|told|wanted|forced|made) (?:me|us) (?:to )?(?:pay|give) (?:\w+ ){0,2}(?:more|extra)\b"
     r"|\bask\w* (?:me )?(?:for )?(?:rs\.? ?|₹ ?)?\d+ ?(?:rs|rupees|rupaye|₹)?\b[^.!?\n]{0,20}\b(?:extra|more|separately|to deliver|for delivery)\b"
     r"|\bask\w* (?:me )?(?:for )?money for\b|\bpaise? ma+ng\w*\b[^.!?\n]{0,20}\b(?:lift|petrol|upar|stairs)\b"
     r"|\b\d+ ?(?:rs|rupees|rupaye|rupaiya|rupay) (?:do|de|dena|dedo|lagega|lagenge|mang\w*)\b[^.!?\n]*\b(?:warna|varna|nahi to+h?|otherwise|tab|tabhi)\b"
@@ -681,9 +689,9 @@ _WRONG_NUMBER = rx("wrong number", "wrong person", "galat number", "i am not (?!
 _FAMILY = rx("(?:brother|sister|wife|husband|son|daughter|father|mother|mom|dad|friend|roommate|neighbou?r|cousin|uncle|aunty?|kids?|child|someone(?: else)?)(?: (?:has|had|might have|may have|must have))? order(?:ed)?",
              "(?:bhai|behen|biwi|wife|pati|beta|beti|papa|mummy|dost) ne", "(?:भाई|बहन|पत्नी|पति|बेटे|बेटी|पापा|मम्मी) ने", "(?:அண்ணன்|தம்பி|மனைவி|கணவர்|மகன்|மகள்|அப்பா|அம்மா).{0,12}ஆர்டர்")
 _INFO = rx(
-    "who (?:is this|are you|r u)", "what (?:is this|order|parcel|product|item)", "which (?:order|product|item|parcel|company|brand)", "where is my\\w*(?: \\w+)?", "are you (?:a )?(?:bot|robot|human|real|ai)", "why (?:was|did|is)[\\w ]*",
+    "who (?:is this|are you|r u)", "what (?:is this|order|parcel|product|item)", "which (?:order|product|item|parcel|company|brand)", "what(?: is|'s) in (?:the|this|my|it)\\w*", "who sent (?:this|it)", "why am i (?:getting|receiving)", "(?:ye|yeh) kya (?:hai|h)", "kisne bheja", "where is my\\w*(?: \\w+)?", "are you (?:a )?(?:bot|robot|human|real|ai)", "why (?:was|did|is)[\\w ]*",
     "how much", "when (?:will|is)[\\w ]*", "kab (?:tak )?(?:aayega|aaega|milega|aa raha)", "कब (?:आएगा|मिलेगा)", "எப்போது வரும்", "what'?s in", "is (?:this|it) (?:a )?(?:fraud|scam|real|genuine|fake)", "fraud", "scam", "order status", "status", "amount",
-    "which one", "(?:2|two|do|both|multiple) (?:orders?|parcels?|packages?)", "(?:mera |my )?number (?:kaha+n?|kidhar) se", "(?:how|where) (?:did|do) you (?:get|have|find) my (?:number|no|contact|details)", "kaun ?sa (?:order|parcel|product)", "kis ?ka (?:order|parcel)", "kya order", "kaun ho", "kaun hai", "kitna (?:paisa|amount|hai)", "kitne (?:ka|paise)", "mera (?:order|parcel) kahan\\w*", "kahan hai", "bot ho", "konsa order",
+    "which one", "(?:2|two|do|both|multiple) (?:orders?|parcels?|packages?)", "(?:mera |my )?number (?:kaha+n?|kidhar) se", "(?:how|where) (?:did|do) you (?:get|have|find) my (?:number|no|contact|details)", "kaun ?sa (?:order|parcel|product)", "kis ?ka (?:order|parcel)", "kya order", "kaun ho", "kaun hai", "(?:aap|tum|ye|yeh) kaun", "kitna (?:paisa|amount|hai)", "kitne (?:ka|paise)", "mera (?:order|parcel) kahan\\w*", "kahan hai", "bot ho", "konsa order",
     "कौन (?:हो|है|हैं|सा)", "कौनसा", "किसका", "कितना", "कितने", "कहाँ है", "कहां है", "क्या ऑर्डर", "யார் நீங்கள்", "நீங்கள் யார்", "என்ன ஆர்டர்", "எந்த ஆர்டர்", "எவ்வளவு", "எங்கே")
 # India sees many fake "your parcel is held" messages, so this deserves a proper answer and never counts as a miss.
 _TRUST = rx(
@@ -696,6 +704,8 @@ _OFF_TOPIC = rx(
     "मैच", "क्रिकेट", "मौसम", "फिल्म", "फ़िल्म", "गाना", "चुटकुला", "மேட்ச்", "கிரிக்கெட்", "வானிலை", "சினிமா", "படம்", "பாட்டு")
 _COME = rx("come", "send", "bring", "aana", "aaiye", "aaye", "aayein", "aa", "home", "available", "free", "ghar", "आना", "आएँ", "आओ", "आइये", "घर", "வா\\S*", "வரலாம்", "வர", "வீட்டில்")
 # "Will it come today?", "kal kitne baje aayega?": asked about a visit that is booked. A wish for a change is not one.
+# "My order has not come": about the parcel, not a report that the courier never came.
+_ORDER_NOT_HERE = re.compile(r"^\W*(?:(?:mera|meri|my|abhi|ab|tak|sir|bhai) )*(?:order|parcel|package)(?: \w+){0,3} (?:nahi|nahin|nhi|not|never|n't) (?:\w+ )?(?:aaya|aya|aayi|mila|pahuncha|come|came|arrived|reached)(?: \w+)?\W*$|^\W*(?:(?:मेरा|अभी|तक) )*(?:ऑर्डर|पार्सल)(?: \S+){0,3} नहीं (?:आया|मिला|पहुँचा|पहुंचा)(?: है)?\W*$", re.I)
 _ASKS_VISIT = re.compile(
     r"\b(?:will|is|are|does)\b (?:it|he|she|they|you|u|the|my|this|your|someone|anyone|courier|delivery|parcel|order)\b[^.!\n]{0,30}\b(?:come|coming|arriv\w*|deliver(?:ed|y|ing)?|reach\w*|be here|expected|confirmed|booked|scheduled|fixed|on track|still on|out for)\b"
     r"|\b(?:when|what time|which day|which time|what day|by when)\b(?! (?:i|we|suits|works|he|the courier (?:comes|calls))\b)|\b(?:what|any) (?:is |are )?(?:the |my |your )?(?:eta|slot|timing)\b|\b(?:kitne baje|kitna baje|kis (?:time|din|samay|waqt)|kab(?: tak)?)\b(?! bhi)"
@@ -1100,6 +1110,39 @@ def _hours_not_date(m, text):
     return int(m[1]) <= 12 and int(m[2]) <= 12 and int(m[1]) != int(m[2]) and any(p.search(rest) for p in (*(q for _, q in _REL), *_WEEKDAYS))
 
 
+def _asked(text, p, no_visit):
+    """Note what they ask about, and take back what the question only seems to say."""
+    if p.intents & {"opt_out", "stop_or_return", "abuse", "rto", "wrong_number", "pay_problem", "trust", "other_language", "family"}:
+        return
+    p.ask = questions.topic(text)
+    if "human" in p.intents and p.ask != "call" or "off_topic" in p.intents and p.ask not in ("status", "late", "when"):
+        p.ask = ""
+    if p.ask:
+        p.intents.discard("off_topic")
+    if p.ask == "home":
+        if p.leave:
+            p.ask = ""
+        elif questions.WHAT_IF.search(text):
+            p.avoid, p.dates, p.slot = [], [], None
+    if p.ask == "late" and questions.SINCE.search(text):
+        p.dates, p.slot = [], None  # "waiting since yesterday morning"
+    if p.ask == "late" and not p.dates:
+        p.slot = None
+    if p.ask == "missed" and not p.dates:
+        p.slot = None
+    if p.ask in ("later", "ack"):
+        p.no = False  # "not sure"
+    if p.ask == "coins":
+        p.wants_change = False
+    if p.ask == "call":
+        p.call_first = True
+        p.intents.discard("human")
+    if p.ask == "cost" and re.search(r"\b(?:will|do|would|should) (?:i|we)\b|\b(?:dena|dene|lagega|lagenge)\b", text, re.I):
+        p.intents.discard("misconduct")
+    if p.ask in ("status", "late") and not re.search(r"\balready\b", text, re.I) and re.search(r"\b(?:not|never|yet)\b|n'?t\b", text, re.I):
+        p.intents.discard("problem")  # "I haven't received it"
+
+
 def understand(text, today, awaiting=(), expect_address=False):
     """Parse one customer message. `awaiting`: address fields we just asked for."""
     text, p = normalise(text), Parsed()
@@ -1108,7 +1151,7 @@ def understand(text, today, awaiting=(), expect_address=False):
         p.map_link = link[0] if link[0].startswith("http") else "https://" + link[0]
     text = _URL.sub(" ", _MAP.sub(" ", text)).strip()
     # What they say about the courier, or about a neighbour's flat, is not their address.
-    no_visit = bool(_NO_VISIT.search(text))
+    no_visit = bool(_NO_VISIT.search(text)) and not _ORDER_NOT_HERE.search(text)
     if no_visit:
         text = _NO_VISIT.sub(" ", text)
     m = _LEAVE.search(text)
@@ -1219,6 +1262,7 @@ def understand(text, today, awaiting=(), expect_address=False):
         p.intents.add("want" if p.date or day_only else "rto")
     if "rto" in p.intents and p.address.get("line1"):
         p.intents.discard("rto")
+    _asked(rest, p, no_visit)
     if _OTHER_SCRIPT.search(text) and (p.empty or p.intents <= {"other_language"}):
         p.intents.add("other_language")
     return p

@@ -170,7 +170,7 @@ def combine(rules, model, returning=False):
         model.dates = [d for d in model.dates if d not in rules.avoid]  # a day they turned down is never booked
     if rules.avoid and not model.date:
         model.no = False
-    for name in ("call_first", "bare_no", "avoid", "leave", "map_link", "returns_later", "asks_visit", "no_late", "fed_up", "wants_change"):
+    for name in ("call_first", "bare_no", "avoid", "leave", "map_link", "returns_later", "asks_visit", "no_late", "fed_up", "wants_change", "ask"):
         setattr(model, name, getattr(rules, name))
     model.address = rules.address
     return model
