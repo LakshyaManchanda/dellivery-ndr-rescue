@@ -273,7 +273,7 @@ Results on 26 and 27 December 2026, with the rule-based parser only:
 * The 151 messages were tried in three rounds, with fixes in between: 52 of 62, then 37 of 45, then 43 of 44. All of them now pass and are kept in [tests/new_messages.txt](tests/new_messages.txt). We wrote them ourselves, so real customers may do worse. The Hindi and Tamil sets are small.
 * A wrong reading does not book anything by itself. The customer sees the exact day and time and has to say yes.
 * The sandbox was down for writes on 26 December. When it came back on 27 December, the live site passed all ten conversations, each checked against the TMS record. The slowest reply took 0.5 seconds.
-* The language model path is tested with a stand-in, not with live answers. It helps only when the parser knows it is unsure, not when the parser is confident and wrong.
+* The automated tests use a stand-in for the language model. On 27 December we also sent three English messages that the parser cannot read to the live site, and the model on Groq read all three correctly in under a second. That shows the connection works, not how accurate it is. Live answers in Hindi, Hinglish and Tamil are not tested yet. The model helps only when the parser knows it is unsure, not when the parser is confident and wrong.
 * The cost covers messages, desk time and model use. It does not cover hosting.
 
 ## Deployment
