@@ -23,7 +23,7 @@ The brief says customers are hard to reach. The harder part is that they have th
 - **"No one came to me" is a button.** We apologise, rebook, and open a follow-up for the desk: ask the courier for proof, then record what came back. Disputes are counted by city, because the feed has no courier hub.
 - **Numbers that can look bad.** The overview leads with booked visits out of everyone contacted, and shows unresolved cases as a bar of their own. If most cases are still open, the median says "Not reached".
 - **Words.** Say sorry before asking. Report what the courier said, never blame the customer. "No" is a fine answer. No countdowns or threats of return, because those are what the scams use.
-- **The desk warns before a costly promise.** If a message mentions a discount, refund or free delivery, the server holds it until the person confirms, and records who did. Last year 10% off was billed to Dellivery.
+- **The desk warns before a costly promise.** If a message mentions a discount, refund, free delivery or money off, the server holds it until the person confirms, and records who did. Last year 10% off was billed to Dellivery.
 - **Motion means something changed.** The door opens, a message arrives, a bar fills. It is all off when the phone asks for reduced motion.
 - **The call says that it is a simulation.** It rings on the page, and nobody should think their phone line was used.
 - **The call is a phone menu, because people know it.** Every word is also on screen, for a noisy street or a phone without a voice in that language. An online voice may read the menu, but an address is read only by a voice stored on the device.
