@@ -226,7 +226,7 @@ def _live(text, hits):
 
 # "I will not be home tomorrow": the "not" is far from the day, but the day is still out.
 _ABSENT = re.compile(
-    r"\b(?:not|won'?t|can'?t|cannot|never)\b(?: \w+){0,2} (?:home|available|there|free|around|reachable|possible)\b|\bghar (?:pe |par |pr |me |mein )?(?:koi )?(?:nahi|nahin|nhi)\b|\b(?:nobody|no one)(?: will be| is|'s)?(?: at)? home\b"
+    r"\b(?:not|won'?t|can'?t|cannot|never)\b(?: \w+){0,2} (?:home|available|there|free|around|reachable|possible)\b|\bghar (?:pe |par |pr |me |mein )?(?:koi )?(?:nahi|nahin|nhi)\b|\b(?:nobody|no one)(?: will be| is|'s)?(?: at)? (?:home|there|available|around)\b"
     r"|\b(?:nahi|nahin|nhi) (?:rahunga|rahungi|rahenge|hu|hoon|milunga|milungi|ho paunga)\b|घर (?:पर |में )?नहीं|नहीं (?:रहूं|रहूँ|मिलूं|मिलूँ)|வீட்டில் இருக்க மாட்|வீட்டில் இல்லை", re.I)
 
 
@@ -240,6 +240,11 @@ _CANNOT = re.compile(
 _GOING_OUT = re.compile(
     r"(?<!don't )(?<!dont )(?<!not )\b(?:(?:have|has|need|got) to (?:go|leave|travel|step out)|(?:going|stepping|heading) (?:out|away)|(?:i'?m|i am|i'?ll be|i will be|we are|we'?ll be|we will be) out)\b(?! for delivery)(?: (?:out|away|of|for|to|town|station|somewhere|office|work|some|my|the|a|urgently|early)\b)*"
     r"|\b(?:bahar|baahar) (?:ja\w*|rah\w*)(?: (?:hai|hain|hu|hoon|hun|rah\w*|pad\w*))*|बाहर (?:जा|रह)\S*(?: (?:है|हूँ|हूं|हैं|रहा|रही|रहे|पड़\S*))*|வெளியே (?:போக|போற|போறேன்|செல்ல)\S*(?: (?:வேண்டும்|வேணும்))?", re.I)
+# "I'm busy tomorrow", "please skip tomorrow", "kal meeting hai": something else fills that day.
+_TIED_UP = re.compile(
+    r"(?<!not )(?<!n't )(?<!never )\b(?:(?:very |quite |really |too |fully |a bit |super |all )*(?:busy|occupied|tied up|unavailable)|(?:stuck|held up)(?: (?:at|in|with) (?:my |the |a )?\w+)?|(?:have|has|got|having|in|at) (?:a |an |my |some |the |back to back |\w+'?s |important |office )*(?:meetings?|appointments?|interview|exams?|function|wedding|surgery)"
+    r"|leaving (?:town|the city|for (?!home\b)\w+)|(?:please |pls |plz )?skip|something (?:has |have |else )?(?:came|come) up|plans? (?:have |has |got )?changed|(?:never ?mind|forget)|vara(?:a)? ?vend[a]+m?|varaa?dh?ee?nga|(?:busy|meeting|appointment|exam|kaam|function|shaadi|shadi) (?:hu|hoon|hun|hai|hain|rahu\w*|rahen\w*|rahega|hoga))\b(?: (?:all day|whole day|the whole day|hu|hoon|hun|hai|hain|rahu\w*|rahen\w*|hoga|with \w+)\b)*"
+    r"|(?:व्यस्त|बिज़ी|बिजी|मीटिंग)(?: (?:में|हूँ|हूं|है|हैं|रहूँगा|रहूंगा|रहूँगी|रहूंगी|रहेंगे|होगी))*|(?:வர|அனுப்ப|கொண்டு ?வர) ?வேண்டாம்|(?:வரா|அனுப்பா)தீ\S*|(?:பிஸி|மீட்டிங்)\S*(?: (?:இருக்கு|இருக்கிறது|இருப்பேன்|இருக்கேன்))?|\bbusy(?:ya|yaa)? (?:iruk\w*|irup\w*)", re.I)
 _BESIDE = r"(?:\s|\b(?:on|in|at|for|the|this|coming|or|and|either|ko|ya|aur|bhi|too|itself)\b|को|या|और|अलग|அன்று|அல்லது)*"
 
 
@@ -247,14 +252,17 @@ def _turned_down(text, hits):
     """[(start, end, days)]: each stretch that says no to a day or a time, with the hits it rules out."""
     out = []
     for a, b in _clauses(text):
-        for pattern in (_CANNOT, _GOING_OUT):
+        for pattern in (_CANNOT, _GOING_OUT, _TIED_UP):
             m = pattern.search(text, a, b)
-            if not m or pattern is _GOING_OUT and _AFTER_HOURS.search(text[a:b]):
+            if not m or pattern is not _CANNOT and _AFTER_HOURS.search(text[a:b]):
                 continue
+            if pattern is _TIED_UP and (_CLOCK.search(text, a, b) or _someone_home(text)):
+                continue  # "meeting at 11 tomorrow, come after that", "I'm busy tomorrow but my wife will be home"
             words = sorted([(h[0], h[1], h) for h in hits if a <= h[0] < b]
                            + [(x.start(), x.end(), None) for p in _SLOTS.values() for x in p.finditer(text, a, b)])
             start, end, days = m.start(), m.end(), []
-            for s, e, h in words:  # what follows at once: "tomorrow morning or Tuesday"
+            named_first = pattern is _TIED_UP and any(h and e <= start for _, e, h in words)  # "kal exam hai parso bhejna"
+            for s, e, h in () if named_first else words:  # what follows at once: "tomorrow morning or Tuesday"
                 if s >= end and re.fullmatch(_BESIDE, text[end:s], re.I):
                     end = e
                     days += [h] if h else []
@@ -268,7 +276,7 @@ def _turned_down(text, hits):
             around = text[:start] + " " * (end - start) + text[end:]
             wanted = {n for n, p in _SLOTS.items() if p.search(around)}
             named = {n for n, p in _SLOTS.items() if p.search(text, start, end)}
-            if not others and wanted - named and (named or pattern is _GOING_OUT):
+            if not others and wanted - named and (named or pattern is not _CANNOT):
                 days = []  # "can't take it tomorrow evening, morning is ok": the day still suits
             out.append((start, end, days))
     return out
@@ -311,7 +319,7 @@ _SUITS = re.compile(
     r"|vaanga|vanga|anuppunga|kondu)(?![a-z])|आना|आइए|आइये|आओ|आ जा\S*|भेज\S*|दे दो|दे देना|ले आ\S*|डिलीवर\S*|चलेगा|வாங்க|வாருங்|வரவும்|வரலாம்|வந்த|அனுப்|கொண்டு|டெலிவரி", re.I)
 # Reasons strong enough to rule out a day even when it is the only one named.
 _BUSY_ALONE = re.compile(
-    r"(?<![a-z])(?:(?:i ?a?'?m|am|be|are|going) (?:out|away|travell?ing)|bahar|baahar|exams?|shaadi|shadi|wedding|veliya|kalyanam)(?![a-z])|बाहर|परीक्षा|एग्जाम|एग्ज़ाम|शादी|வெளியூ|வெளியே|கல்யாண|திருமண|பரீட்சை|தேர்வு", re.I)
+    r"(?<![a-z])(?:(?:i ?a?'?m|am|be|are|going) (?:out|away|travell?ing)|bahar|baahar|exams?|shaadi|shadi|wedding|veliya|kalyanam|is (?:an? )?(?:problem|issue|difficult|tough|not good|not ok(?:ay)?|not convenient)|(?:can'?t|cannot|won'?t) be there|(?:mushkil|dikkat|problem) (?:hai|hoga|hogi))(?![a-z])|मुश्किल|बाहर|परीक्षा|एग्जाम|एग्ज़ाम|शादी|வெளியூ|வெளியே|கல்யாண|திருமண|பரீட்சை|தேர்வு", re.I)
 _CORRECTS = re.compile(r"(?<![a-z])(?:actually|sorry|no wait|wait|rather|make it|change (?:it )?to|i mean|matlab|balki|instead|nahi+|nahin|no)(?![a-z])|बल्कि|मतलब|नहीं|இல்ல|மன்னிக்க", re.I)
 
 
@@ -575,14 +583,20 @@ _PROMISE = re.compile(
     r"|(?:\bnot|n'?t|\bno need) (?:have |need )?to pay (?:anything|any|extra|more|a |for|the delivery|delivery)"
     rf"|\b(?:reduc|lower|cut|drop|decreas)\w* (?:the |your |its |this |delivery )*{_PRICE_WORD}\b|\breduc\w* (?:it )?(?:by )?{_SUM}|\b{_PRICE_WORD} (?:kam|less|lower)\b|\bless {_PRICE_WORD}\b"
     rf"|{_SUM} (?:\w+ )?(?:{_OFF_ROAD}|kam\b(?! se)|less\b|wapas|wapis|back\b|return)|(?<![\w/])\d+ (?:{_OFF_ROAD}\b|kam\b(?! se)|wap[ai]s(?! (?:aa|bhej|bata|call|ja)))"
+    rf"|\b(?:pay|give|paying|de|dena|dijiye) (?:only |just |sirf |bas )+(?:(?:the )?(?:half|aadha|adha)|(?:rs\.? ?|₹ ?|inr ?)?\d)|\b(?:only|just|sirf|bas) (?:pay |have to pay |need to pay |give )?(?:half|aadha|adha|(?:pay|give) (?:rs\.? ?|₹ ?|inr ?)?\d)"
+    r"|\b(?:sirf|bas) (?:rs\.? ?|₹ ?)?\d+ ?(?:rs|rupaye|rupay|rupees?)? ?(?:de\w*|do|di\w*)\b|\b(?:aadh[aei]|adha|half) (?:pais[ae]|payment|amount|paym\w*)\b|आध[ाे] (?:पैस|भुगतान)|सिर्फ ₹? ?\d+|பாதி (?:பணம்|காசு)"
+    rf"|\b(?:credit|adjust)\w* (?:you |your account |with |by |of |an? |the |amount )*(?:{_SUM}|\d)|{_SUM} (?:\w+ ){{0,3}}(?:credit|adjust)(?:ed)?\b|\d+ (?:will be |is |ko )?(?:credited|adjusted?)\b"
     rf"|\breturn\w* (?:you )?(?:the |your |all |full )*(?:money|{_SUM})|\bmoney (?:will be |is |has been |gets? )?(?:returned|sent back)|\b(?:koi |extra |delivery )?(?:charges?|fees?) (?:nahi|nahin|nhi)\b"
     r"|(?:चार्ज|शुल्क) नहीं|(?:दाम|कीमत|रेट|रुपये|रुपए|रु|₹ ?\d+) (?:कम|वापस)|ரூபாய் (?:திரும்ப|திருப்பி|குறை|கம்மி)|விலை\S* குறை|"
     r"discount|refund|cash ?back|\bfree\b(?! (?:to|on|in|at|now|then|tomorrow|today|tonight|this|next|after|before|for (?:a|the) (?:call|minute|moment))\b)|compensat|\d ?%|% ?off|coupon|voucher|waive|money back|no (?:extra )?charge|muft|ch?hoot\b"
     r"|\bpais[ae] (?:wapas|wapis)|छूट|डिस्काउंट|रिफ|कैशबैक|मुफ|फ्री|(?:पैसे|पैसा) वापस|முஃ?ப்த்|வாபஸ்|தள்ளுபடி|ரீ(?:ஃ)?பண்ட்|ரீஃபண்ட்|இலவச|பண(?:ம்|த்தை) (?:திருப்பி|திரும்ப)", re.I)
 
 
-def promises_money(text):
-    return bool(_PROMISE.search(normalise(text)))
+def promises_money(text, amount=None):
+    text = normalise(text)
+    if amount:  # "please pay only ₹399" names the price of the order, so it gives nothing away
+        text = re.sub(rf"\b(?:only|just|sirf|bas)\s+(?:pay\s+)?(?=(?:rs\.?|₹|inr)?\s?{re.escape(str(amount))}(?!\d))", " ", text, flags=re.I)
+    return bool(_PROMISE.search(text))
 
 
 # A question about money back, as opposed to a wish for a lower price.
@@ -599,6 +613,14 @@ _RTO_STRONG = rx(
     "(?:nahi|nhi|nahin) (?:mangwaya|mangaya|mangvaya)", "(?:mangwaya|mangaya|mangvaya) (?:hi |bhi |to |toh )?(?:nahi|nhi|nahin)", "order (?:hi |to |toh )?(?:kiya|kia|kara|kari|ki|diya) (?:hi |bhi |to |toh )?(?:nahi|nhi|nahin)", "(?:nahi|nhi|nahin) (?:kiya|kia) (?:hai |tha )?(?:maine |ye |yeh |koi )*order", "order (?:maine|humne|mene|hamne) (?:nahi|nhi|nahin) (?:kiya|kia|diya)", "ऑर्डर (?:मैंने|हमने) नहीं (?:किया|दिया)", "(?:didn'?t|did not|didnt|never) (?:buy|bought|purchased?)", "wapas (?:le|bhej|kar)\\w*", "wapis (?:le|bhej|kar)\\w*", "lauta\\w*", "order (?:pannala|pannalai|pannave ?illa\\w*|podala|seiyala|seyyala)", "return (?:kar|pann)\\w*", "thiruppi (?:anup|edu)\\w*",
     "रद्द", "कैंसल", "कैंसिल", "मेरा (?:ऑर्डर |ऑर्डर ही )?नहीं है", "mera (?:order |order hi )?(?:nahi|nhi|nahin)(?: hai)?", "(?:is not|isn'?t|not) mine", "ऑर्डर (?:ही )?नहीं (?:किया|की|दिया)", "ऑर्डर (?:तो )?(?:किया|की|दिया) (?:ही |भी |तो )?नहीं", "(?:मंगाया|मँगाया|मंगवाया|मँगवाया) (?:ही |भी |तो )?नहीं", "नहीं (?:मंगाया|मँगाया|मंगवाया)", "वापस (?:ले|भेज|कर)\\S*", "लौटा\\S*",
     "ரத்து", "கேன்சல்", "திருப்பி (?:அனுப்|எடு|கொண்டு|கொடுக்க|கொடுத்து|விடு|பண்ண)", "ரிட்டர்ன்", "ஆர்டர் செய்யவில்லை", "ஆர்டர்(?: \\S+)? (?:செய்யல|செய்யவே ?இல்ல|பண்ணல|பண்ணவில்லை|பண்ணவே ?இல்ல|போடல|போடவில்லை|கொடுக்கல|கொடுக்கவில்லை)", "ஆர்டரை? செய்யவில்லை")
+# "Do not send my order" and nothing more. With a day, a place or another wish beside it, it is not a cancellation.
+_DONT_SEND = re.compile(
+    r"^\W*(?:(?:please|pls|plz|kindly|sir|hi|hello|no|ab|bhai|you|so|nahi) *[, ]\s*)*(?:"
+    r"(?:do not|don'?t|dont|never) (?:send|bring|deliver|ship)(?: (?:me|us))?(?: (?:the|this|my|your|that|these|it))*(?: (?:orders?|parcels?|packages?|products?|items?|delivery))?(?: to me)?(?: anymore| any more| again| at all)?"
+    r"|(?:(?:mera|mere|meri|yeh|ye|yah|yaha|is|isko|ise|wo|woh|koi) )*(?:order|parcel|package|saa?ma+n|delivery)(?: ko)? (?:mat|na|nahi|nhi) (?:bhej\w*|la(?:o|na|iye|na+)|le ?(?:aa)?(?:na|o)|deliver kar\w*|kar(?:o|na|iye))"
+    r"|(?:(?:मेरा|मेरे|मेरी|यह|ये|इस|अब|कृपया|प्लीज़|प्लीज) )*(?:ऑर्डर|पार्सल|सामान|डिलीवरी)(?: को)? (?:मत|न|नहीं) (?:भेज\S*|ला\S*|कर\S*|डिलीवर कर\S*)"
+    r"|(?:(?:என்|என்னுடைய|இந்த|தயவுசெய்து) )*(?:ஆர்டர|பார்சல)\S* அனுப்பாதீ\S*|(?:en |inda |indha )*(?:order|parcel)(?:a|ai)? anup+a+(?:dh|th)(?:ee|i)nga)"
+    r"(?:[ ,]+(?:please|pls|plz|thanks|thank you|sir|bhai|ji|yaar|कृपया|प्लीज))*\W*$", re.I)
 _RTO_WEAK = rx(
     "(?:do not|don'?t|dont|no longer|not) (?:want|need|interested)\\w*", "not interested", "no need(?! (?:to|for) (?!deliver|send|bring|it|this|the))", "(?:nahi|nhi|nahin|nai|na) (?:chahiye|chaiye|lena|lunga|lungi)",
     "zaroorat nahi", "rehne do", "रहने दो", "vendam", "vendaam", "venda", "venam", "venaam", "(?:chahiye|chaiye) (?:hi |bhi )?(?:nahi|nhi|nahin)", "(?:चाहिए|चाहिये) (?:ही |भी )?नहीं", "नहीं (?:चाहिए|चाहिये|लेना|लूंगा|लूँगा|लूंगी)", "ज़?रूरत नहीं", "வேண்டாம்", "வேணாம்", "தேவையில்லை", "தேவை இல்லை")
@@ -677,13 +699,13 @@ _PROBLEM = rx(
     "मिल (?:गया|चुका)", "टूटा", "भुगतान कर दिया", "கிடைத்துவிட்டது", "கிடைத்தது", "கிடைச்சிடுச்சு", "உடைந்த", "பணம் செலுத்திவிட்டேன்")
 # A payment that failed, money that left the account, a link that does not open. A person has to look, at any step.
 _PAY_PROBLEM = re.compile(
-    r"\b(?:pay\w*|transaction|txn|trans[ae]ction|upi|gpay|g pay|phone ?pe|paytm|card)\b[^.!?\n]{0,24}\b(?:fail\w*|declin\w*|stuck|pending|error|problem|issue|unsuccess\w*|not (?:going|work\w*|happening|success\w*|done|accept\w*|go(?:ne)? through|processing|complet\w*)|isn'?t (?:going|working)|nahi (?:ho|hua|ja|chal)\w*|nhi (?:ho|hua|ja|chal)\w*|ho (?:hi )?(?:nahi|nhi|nahin) (?:rah\w*|pa\w*)|atak\w*|phas\w*|aagala|agala|pogala|poga ?matt\w*)\b"
-    r"|\b(?:fail\w*|error|problem|unable|issue)\b[^.!?\n]{0,14}\b(?:pay|paying|payment|transaction|txn|payment link)\b"
+    r"\b(?:pay\w*|transaction|txn|trans[ae]ction|upi|gpay|g pay|phone ?pe|paytm|card)\b[^.!?\n]{0,24}\b(?:fail\w*|declin\w*|stuck|pending|error|problem|issue|unsuccess\w*|not (?:going|work\w*|happening|success\w*|done|accept\w*|go(?:ne)? through|processing|complet\w*)|isn'?t (?:going|working)|nahi (?:ho|hua|ja|chal)\w*|nhi (?:ho|hua|ja|chal)\w*|ho (?:hi )?(?:nahi|nhi|nahin) (?:rah\w*|pa\w*)|dikkat\w*|di?q+at\w*|pareshani|pareshaani|gad ?bad\w*|garbar\w*|trouble|atak\w*|phas\w*|aagala|agala|pogala|poga ?matt\w*)\b"
+    r"|\b(?:fail\w*|error|problem|unable|issue|trouble|difficulty)\b[^.!?\n]{0,14}\b(?:pay|paying|payment|transaction|txn|payment link)\b"
     r"|\b(?:money|amount|cash|balance|rs\.? ?\d+|₹ ?\d+|\d+ ?(?:rs|rupees|rupaye)?|pais[ae]|rupaye|panam|kaasu)\b[^.!?\n]{0,24}\b(?:deduct\w*|debit\w*|cut (?:ho|from|aayi\w*|ayi\w*|aagi\w*)\w*|kat|kata|kate|kat ?gay\w*|kat ?ga[ey]|kat chuk\w*|eduth?u\w*|poyiduch\w*|poiduch\w*|gone from)\b|\b(?:deducted|debited)\b|\b(?:money|amount|cash|\d+) (?:has |is |was |have )?(?:went|gone|go|left|taken|lost)\b[^.!?\n]{0,14}\b(?:account|bank|wallet|upi)\b"
     r"|\b(?:paid|payment (?:done|made|completed|success\w*))\b[^.!?\n]{0,24}\b(?:twice|two times|double|2 times|do baar|still (?:shows?|showing|says?|asking)|not (?:updated|showing|reflect\w*))\b|\b(?:charged|debited|paid) (?:twice|double|2 times)\b"
     r"|\b(?:link|qr|qr code|payment page|page|site|website)\b[^.!?\n]{0,24}\b(?:not|isn'?t|doesn'?t|does not|won'?t|can'?t|nahi|nhi|nahin|expired?|broken|invalid|error|dead|blank|fail\w*|aagala|agala|aagalai|varala|velai seiyala|work aagala)\b"
     r"|\b(?:can'?t|cannot|unable to|not able to|could ?n[o']?t)\b[^.!?\n]{0,10}\bopen\b[^.!?\n]{0,12}\b(?:link|page|site)\b"
-    r"|(?:पेमेंट|पेमेन्ट|भुगतान|ट्रांजैक्शन|ट्रांज़ैक्शन|यूपीआई)[^.!?\n।]{0,20}(?:फेल|फ़ेल|असफल|अटक|फंस|फँस|नहीं (?:हो|हुआ|हुई|जा))|(?:पैसे|पैसा|रुपये|रुपए|रकम)[^.!?\n।]{0,16}(?:कट|कटे|काट)|(?:लिंक|क्यूआर)[^.!?\n।]{0,16}(?:नहीं|एक्सपायर|खराब|ख़राब)"
+    r"|(?:पेमेंट|पेमेन्ट|भुगतान|ट्रांजैक्शन|ट्रांज़ैक्शन|यूपीआई)[^.!?\n।]{0,20}(?:फेल|फ़ेल|असफल|दिक्कत|परेशानी|गड़बड़|समस्या|अटक|फंस|फँस|नहीं (?:हो|हुआ|हुई|जा))|(?:पैसे|पैसा|रुपये|रुपए|रकम)[^.!?\n।]{0,16}(?:कट|कटे|काट)|(?:लिंक|क्यूआर)[^.!?\n।]{0,16}(?:नहीं|एक्सपायर|खराब|ख़राब)"
     r"|(?:பேமெண்ட்|பேமென்ட்|பணம் செலுத்த|கட்டணம்|யுபிஐ)\S*[^.!?\n]{0,20}(?:ஃபெயில்|பெயில்|தோல்வி|ஆகல|ஆகவில்லை|போகல|முடியல|நடக்கல)|(?:பணம்|காசு|அமௌண்ட்)[^.!?\n]{0,24}(?:கட் ?ஆ|பிடித்|பிடிச்|எடுத்து|எடுத்தா|போயிடுச்|போயிருச்|டெபிட்|கழிக்க|கழிந்)\S*|(?:லிங்க்|லிங்)\S*[^.!?\n]{0,20}(?:திறக்க|ஓபன் ஆக|வேலை செய்ய|ஆகல|இல்ல|வரல)\S*", re.I)
 _WRONG_NUMBER = rx("wrong number", "wrong person", "galat number", "i am not (?!(?:at|in|on|home|available|there|here|free|able|sure|going|getting|interested|happy|ready|well|feeling|a|the|your|receiving|satisfied|ordering|taking|paying|asking|so|very|yet|around|present|reachable|cancell?ing|refusing)\\b)\\w+", "गलत नंबर", "ग़लत नंबर", "தவறான எண்", "ராங் நம்பர்")
 _FAMILY = rx("(?:brother|sister|wife|husband|son|daughter|father|mother|mom|dad|friend|roommate|neighbou?r|cousin|uncle|aunty?|kids?|child|someone(?: else)?)(?: (?:has|had|might have|may have|must have))? order(?:ed)?",
@@ -768,9 +790,11 @@ _NO_VISIT = re.compile(
     r")" + _WHEN, re.I)
 
 _NOT_NO = re.compile(
-    r"\bno (?:problem|issues?|changes?|worries|need to change)\b|\bno (?:payment|pay|money|cash|upi|online|transaction)(?: related)? (?:problems?|issues?|errors?|trouble)\b"
+    r"\b(?:do not|don'?t|dont|did ?n'?t|never|not) (?:have |having |had |face |facing |see )(?:an?y? |the |much )*(?:problems?|issues?|trouble|difficulty)(?: at all)?(?: (?:with|in|about|making|for|on|regarding) (?:the |my |online |upi )*(?:pay\w*|upi|gpay|card|money|cash|transaction|online)(?: payments?)?)?(?! (?:until|before|earlier))\b"
+    r"|(?:पेमेंट|भुगतान|यूपीआई)(?: (?:की|का|में|से))?(?: कोई)? (?:दिक्कत|परेशानी|समस्या|गड़बड़) नहीं"
+    r"|\bno (?:problems?|issues?|trouble|difficulty) (?:with|in|about|making|for) (?:the |my |online |upi )*(?:pay\w*|upi|gpay|card|cash|transaction)\b(?! (?:until|before|earlier))|\bis it (?:a |any )?(?:problem|issue) if\b|\bno (?:problem|issues?|changes?|worries|need to change)\b|\bno (?:payment|pay|money|cash|upi|online|transaction)(?: related)? (?:problems?|issues?|errors?|trouble)\b"
     r"|\b(?:pay\w*|money|cash|upi|gpay|card)(?: (?:is|was|will be))? (?:(?:not|never)(?: be)?|isn'?t|won'?t be|wont be|will not be|no)(?: an?| any| the| really)* (?:problem|issue)s?\b"
-    r"|\b(?:pay\w*|upi|gpay|card)(?: ka| ki| ke| mein| me| se)?(?: koi| kuch)? (?:issue|problem|dikkat|error|pareshani) (?:nahi|nahin|nhi|illa\w*)\b(?! (?:solve|resolve|theek|thik|sahi|fix|ho |gaya|gayi|suljh))"
+    r"|\b(?:pay\w*|upi|gpay|card)(?: ka| ki| ke| mein| me| se)?(?: koi| kuch)? (?:issue|problem|dikkat|error|pareshani|pareshaani|gad ?bad\w*|trouble) (?:nahi|nahin|nhi|illa\w*)\b(?! (?:solve|resolve|theek|thik|sahi|fix|ho |gaya|gayi|suljh))"
     r"|\bkoi (?:dikkat|problem|issue|baat|change) (?:nahi|nhi|nahin)\b|\bwhy not\b|कोई (?:दिक्कत|बात|बदलाव) नहीं|பிரச்சனை இல்லை"
     r"|\b(?:house|flat|plot|door|h|phone|mobile|order)\.? no\b", re.I)
 _YES = rx(
@@ -1044,7 +1068,7 @@ def _intents(text, p, no_visit=False):
         add("desk")
     elif _IF.search(body) and _RTO_STRONG.search(body):
         add("want")  # "come tomorrow or I cancel" is still a wish to get it
-    elif _RTO_STRONG.search(body):
+    elif _RTO_STRONG.search(body) or _DONT_SEND.search(text):
         add("rto")
     elif _RTO_WEAK.search(body):
         add("rto_weak")
@@ -1189,7 +1213,7 @@ def understand(text, today, awaiting=(), expect_address=False):
         p.no_late = bool(_LATE.search(stopped))
     stopped_days = p.avoid
     _intents(rest, p, no_visit)
-    dated = fix_typos(re.sub(r"\bwhy not\b", " ", _GREET.sub(" ", rest), flags=re.I))
+    dated = fix_typos(re.sub(r"\bwhy not\b|\bnot (?:an? |any )(?:problem|issue)\b", " ", _GREET.sub(" ", rest), flags=re.I))
     dated = re.sub(r"(?<![\d/-])(\d{1,2})-(\d{1,2})(?![\d/-])", lambda m: f"{m[1]} to {m[2]}" if _hours_not_date(m, dated) else m[0], dated)
     spans = []
     p.dates, p.avoid = read_dates(dated, today, spans)
@@ -1218,7 +1242,8 @@ def understand(text, today, awaiting=(), expect_address=False):
     if p.date and p.date > today + timedelta(days=3) and re.search(rf"(?<![a-z]){_WEEK_AHEAD}", dated, re.I):
         p.returns_later = True  # they have named a day we cannot book, so a person takes over
     p.asks_visit = bool(_ASKS_VISIT.search(rest)) and not _ASKS_CHANGE.search(rest)
-    p.wants_change = bool(re.search(r"\b(?:change|resched\w*|postpone|prepone|badal\w*|shift)\b|बदल|மாற்ற|மாத்த", rest, re.I))
+    p.wants_change = bool(re.search(r"\b(?:change|resched\w*|postpone|prepone|badal\w*|shift|(?:some|any|an)? ?other (?:day|time|date|slot)|(?:different|later) (?:day|time|date|slot)|(?:koi|kisi|kissi) (?:aur|dusre|doosre|dusra|doosra) (?:din|time|samay)|(?:aur|dusre|doosre) (?:kisi )?din|vera na+l\w*)\b"
+                                r"|बदल|(?:किसी|कोई) (?:और|दूसरे|दूसरा) (?:दिन|समय)|மாற்ற|மாத்த|(?:வேற|வேறு|வேறொரு) (?:ஒரு )?(?:நாள்|நேர)", rest, re.I))
     p.fed_up = bool(awaiting) and not p.address and bool(_GRIPE.search(text))
     if "opt_out_weak" in p.intents:
         p.intents.discard("opt_out_weak")

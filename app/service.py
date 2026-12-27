@@ -567,7 +567,7 @@ class Service:
             conv = self.conv(conv_id)
             if conv["status"] != "human":
                 raise Conflict("take over the conversation first")
-            if nlu.promises_money(text):
+            if nlu.promises_money(text, conv["ndr"].get("cod_amount")):
                 if not confirmed:
                     raise Promise("This may read as a promise of money or free delivery, and the brand would have to pay for it.")
                 self.event(conv, "promise_confirmed", f"by {self.who()}")
