@@ -2,12 +2,13 @@
 
 State:
   draft     what we are collecting: {"address": {...}, "prepaid": bool, "reattempt": {"date","slot"}, "rto": bool}
-  awaiting  what the last question asked for: open | slot | address | pay | confirm | change | None
+  awaiting  what the last question asked for: open | slot | address | pay | confirm | change | stop_or | None
   done      last value written per kind, so that repeats are answered without a second write
   asked_want  we just asked "do you still want it?", so a plain "no" means they do not
   avoid     days the customer turned down
   extra     what the courier should know: {"call", "leave", "map", "upi"}; goes into the booking note
   which     two days they named, when we asked which one they meant
+  addr_asked  [fields, times]: the address question asked last and how often; after two it goes to a person
   misses    consecutive messages we could not use; three go to a person
 Nothing is written without an explicit yes to a message that shows exactly what will be written.
 """
@@ -24,6 +25,7 @@ MAX_MISSES = 3
 # Why a message goes to the desk, most serious first.
 DESK_NOTES = {
     "misconduct": "customer reports courier misconduct (OTP, extra money or behaviour)",
+    "pay_problem": "customer reports a payment problem (failed, money deducted or a broken link)",
     "problem": "customer reports a problem with the order",
     "other_language": "customer writes in a language the agent cannot read",
     "desk": "customer asks something only a person can decide",
@@ -97,6 +99,7 @@ class Agent:
         self.s["asked_want"] = ask in ("open_slot", "open_refused")
         if ask == "open_address":
             self.draft["address"] = self._address_on_file()
+            self.s["addr_asked"] = [self.missing_address(), 1]
         return self.t(f"hello_{self.tone}") + self.t("intro") + self.t(ask) + self.t("stop_hint")
 
     def opener_same_visit(self, booked):
@@ -108,7 +111,7 @@ class Agent:
         """The current question again, after the customer picks another language."""
         if self.s["awaiting"] == "confirm" and self.draft:
             return self.t("confirm", what=self.describe())
-        if self.s["awaiting"] in ("open", "slot", "address", "pay", "change"):
+        if self.s["awaiting"] in ("open", "slot", "address", "pay", "change", "stop_or"):
             return self.question()
 
     def choices(self):
@@ -162,6 +165,17 @@ class Agent:
             self.turn.status = "opted_out"
             return self.reply(self.t("opt_out"))
 
+        if "stop_or_return" in i:
+            self.s.update(draft={}, awaiting="stop_or")
+            return self.missed(self.question())
+        if self.s["awaiting"] == "stop_or" and "rto" not in i:
+            if not (p.no or p.date or p.slot or p.address or i):
+                return self.missed(self.question())
+            self.s["awaiting"] = None if "reattempt" in self.s["done"] else "open"  # neither: carry on with the delivery
+            if p.no:
+                p.no = p.bare_no = False
+                i.add("want")
+
         if "refund" in i and self.may_have_paid():
             i.discard("discount")
             i.add("desk")  # only a person can look into money already paid
@@ -185,8 +199,11 @@ class Agent:
         kind = next((k for k in DESK_NOTES if k in i), None)
         if kind:
             self.turn.status, self.turn.note = "needs_human", DESK_NOTES[kind]
+            if kind == "pay_problem" and d.keys() - {"prepaid", "rto"} and not actionable:
+                d.pop("prepaid", None)  # the address or day they gave still counts
+                return self.progress(p, prefix + self.t(kind) + " ")
             if kind in ("problem", "other_language") or not actionable:
-                self.s.update(draft={}, awaiting="open")
+                self.s.update(draft={}, awaiting=None if "reattempt" in self.s["done"] else "open")
                 return self.reply(prefix + self.t(TEXTS.get(kind, kind)))
             prefix += self.t(TEXTS.get(kind, kind)) + " "
         if "discount" in i:
@@ -204,7 +221,9 @@ class Agent:
             return self.reply(prefix + self.t("family"))
 
         # ---- what the courier should know
-        extra = {k: v for k, v in (("call", p.call_first), ("leave", p.leave), ("map", p.map_link), ("upi", "door_upi" in i)) if v}
+        if "stop_part" in i:
+            prefix = self.t("sorry") + prefix
+        extra = {k: v for k, v in (("call", p.call_first), ("no_late", p.no_late), ("leave", p.leave), ("map", p.map_link), ("upi", "door_upi" in i)) if v}
         new_extra = any(self.s.get("extra", {}).get(k) != v for k, v in extra.items())
         self.s.setdefault("extra", {}).update(extra)
         if p.map_link:
@@ -217,6 +236,13 @@ class Agent:
             # The TMS takes a note only with a booking, and booking twice is not allowed, so a person passes it on.
             self.turn.status, self.turn.note = "needs_human", "new instructions for a booked visit"
             return self.reply(prefix + self.t("human"))
+
+        # ---- a question about the visit that is booked: answer it from the booking
+        booked = self.s["done"].get("reattempt")
+        if p.asks_visit and booked and not d and booked["date"] >= self.today.isoformat() \
+                and not (p.address or p.map_link or p.leave or i & {"rto", "prepaid", "address_change", "no_visit", "discount"}):
+            self.s.update(awaiting=None, misses=0)
+            return self.reply(prefix + self.t("same_reattempt", **self.when(booked)))
 
         # ---- two days named: ask which one, never guess
         which = self.s.get("which")
@@ -272,6 +298,10 @@ class Agent:
                 self.s["extra"]["call"] = True
                 return self.progress(p, prefix)
             self.s["asked_landmark"] = True
+        elif self.s["awaiting"] == "address" and self.missing_address() and not i & {"info", "trust", "off_topic"} and self.address_stuck():
+            return self.hand_over_address(prefix)
+        if self.s["awaiting"] == "address" and p.fed_up and not i & {"info", "trust", "off_topic"}:
+            return self.reply(prefix + self.t("why_address") + self.question())
         if "trust" in i and not i & {"no_visit", "discount"}:
             return self.reply((prefix + self.question()) if self.s["awaiting"] not in (None, "closed") else prefix.strip())
         if p.map_link or "send_map" in i:
@@ -326,6 +356,9 @@ class Agent:
             if p.no:
                 self.s["awaiting"] = "change"
                 return self.reply(self.t("ask_change"))
+        if "reattempt" in done and p.wants_change:
+            self.s["awaiting"] = "change"
+            return self.reply(prefix + self.t("ask_change"))
         if "reattempt" in done and (p.intents & {"info", "want", "discount"}):
             r = done["reattempt"]
             return self.reply(prefix + self.t("same_reattempt", date=day(date.fromisoformat(r["date"]), self.lang),
@@ -337,6 +370,8 @@ class Agent:
     def question(self):
         """Repeat whatever we still need."""
         a, d = self.s["awaiting"], self.draft
+        if a == "stop_or":
+            return self.t("ask_stop_or")
         if a == "address" and d.get("address") is not None:
             return self.ask_address()
         if a == "pay":
@@ -359,6 +394,19 @@ class Agent:
             self.turn.status, self.turn.note = "needs_human", "agent could not make progress"
             return self.reply(self.t("handoff"))
         return self.reply(text)
+
+    def address_stuck(self):
+        """We have asked for exactly these parts of the address twice."""
+        fields, times = self.s.get("addr_asked") or [None, 0]
+        return times >= 2 and fields == self.missing_address()
+
+    def hand_over_address(self, prefix=""):
+        """A third time would not help. What they gave so far, a day included, stays in the draft."""
+        self.s.pop("addr_asked", None)
+        self.s.pop("pin_problem", None)
+        self.s["misses"] = 0
+        self.turn.status, self.turn.note = "needs_human", "customer could not complete the address"
+        return self.reply(prefix + self.t("address_help"))
 
     # ------------------------------------------------------------ collecting
     def merge(self, p):
@@ -398,6 +446,12 @@ class Agent:
             d.setdefault("reattempt", {})
         if p.date or p.slot or p.too_far:
             r = d.setdefault("reattempt", {})
+            booked = self.s["done"].get("reattempt")
+            if booked and not p.too_far:  # they change one part of a booked visit, so the other part stays
+                if not p.date and not r.get("date") and booked["date"] not in self.s.get("avoid", []):
+                    r["date"] = booked["date"]
+                if p.slot in (None, "any") and not r.get("slot"):
+                    r["slot"] = booked["slot"]
             if p.slot and p.slot != "any":
                 r["slot"] = p.slot
             elif p.slot == "any" and not r.get("slot"):
@@ -459,6 +513,8 @@ class Agent:
     def ask_address(self):
         problem = self.s.pop("pin_problem", None)
         missing = self.missing_address()
+        fields, times = self.s.get("addr_asked") or [None, 0]
+        self.s["addr_asked"] = [missing, times + 1 if fields == missing else 1]
         text = ""
         if problem:
             text = self.t(problem[0], pin=problem[1])
@@ -480,6 +536,12 @@ class Agent:
             if pin and not self.check_pincode(pin):
                 d["address"].pop("pincode")
                 self.s["pin_problem"] = ["no_service", pin]
+            if self.missing_address() == ["landmark"] and self.address_stuck():
+                d["address"]["landmark"] = ""  # the courier can call instead
+                self.s["extra"]["call"] = True
+            elif self.missing_address() and self.address_stuck():
+                self.s["awaiting"] = "address"
+                return self.hand_over_address(prefix)
             if self.missing_address() or self.s.get("pin_problem"):
                 self.s["awaiting"] = "address"
                 return self.reply(prefix + self.ask_address())
@@ -575,7 +637,7 @@ class Agent:
     def courier_note(self, first="Confirmed by customer on chat"):
         x = self.s.get("extra", {})
         return ". ".join(filter(None, [
-            first, self.s.get("address_kept") and "Customer says the address is right", x.get("call") and "Call before delivery", x.get("leave") and f"Can be left with: {x['leave']}",
+            first, self.s.get("address_kept") and "Customer says the address is right", x.get("call") and "Call before delivery", x.get("no_late") and "Do not call or come late at night", x.get("leave") and f"Can be left with: {x['leave']}",
             x.get("upi") and "Customer would like to pay by UPI at the door",
             self.s.get("disputed") and "Customer says the courier's last report was wrong", x.get("map") and f"Map: {x['map']}"]))
 

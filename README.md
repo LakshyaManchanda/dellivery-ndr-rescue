@@ -63,7 +63,7 @@ Only 13% are refusals. Most of the rest can, in principle, still be delivered.
 * If two days are named, it works out which one the customer wants, or asks. "Kal main bahar hu, parso aana" books the day after tomorrow.
 * When a visit is booked but the online payment has not arrived, the customer is told to pay before the visit and what happens if they do not.
 * The chat can continue in **Telegram**, so messages reach the customer's own phone. This needs a bot token and is off by default.
-* Replying STOP ends all messages.
+* Replying STOP, or asking for no more messages in plain words, ends all messages. If it is unclear whether someone means the messages or the order, we ask.
 
 ### For the operations desk
 
@@ -161,7 +161,7 @@ For customers from the live feed, no first message, reminder or call goes out fr
 |---|---|
 | Personal data stays out of logs and prompts | Phone numbers, emails, UPI ids, pincodes and the known name and address are masked |
 | Addresses are not sent to the language model | Any message that looks like an address is read only by our own parser |
-| No promise of refunds, discounts or free delivery | Replies are fixed templates |
+| No promise of refunds, discounts or free delivery | Replies are fixed templates. A desk message that sounds like a promise is held until the person confirms it |
 | STOP is final | It works in every state, and all outgoing messages pass one check |
 | No duplicate bookings | One key per instruction, saved before sending |
 | OTP or extra cash demands | The case goes to the desk at once, and the customer is told not to pay more than the order amount |
@@ -255,13 +255,13 @@ Results on 26 and 27 December 2026, with the rule-based parser only:
 
 | Check | Result |
 |---|---|
-| **151 new messages, first try** | **132 correct (87%)** |
-| English | 53 of 64 |
-| Hinglish | 48 of 55 |
-| Hindi | 17 of 17 |
-| Tamil, in Tamil or English letters | 14 of 15 |
+| **233 new messages, first try** | **207 correct (89%)** |
+| English | 94 of 110 |
+| Hinglish | 66 of 75 |
+| Hindi | 23 of 23 |
+| Tamil, in Tamil or English letters | 24 of 25 |
 | 112 earlier new messages with typos, short forms and complaints | About 86 correct at first try (77%), judged by hand |
-| Automated tests | 594 of 594 passed |
+| Automated tests | 865 of 865 passed |
 | The 300 sample conversations, as a regression check | 300 of 300, no double writes |
 | The same with 15% errors and 30% lost replies | 300 of 300, no double writes |
 | Real sandbox, through the live site | 10 of 10 on 27 December |
@@ -270,7 +270,7 @@ Results on 26 and 27 December 2026, with the rule-based parser only:
 **How to read these numbers**
 
 * The parser was written with the 300 samples in view, so 300 of 300 only shows that nothing broke. The new messages are the better guide: expect about four in five to be understood the first time.
-* The 151 messages were tried in three rounds, with fixes in between: 52 of 62, then 37 of 45, then 43 of 44. All of them now pass and are kept in [tests/new_messages.txt](tests/new_messages.txt). We wrote them ourselves, so real customers may do worse. The Hindi and Tamil sets are small.
+* The 233 messages were tried in five rounds, with fixes in between: 52 of 62, 37 of 45, 43 of 44, 42 of 44, then 33 of 38 on a harder set. All of them now pass and are kept in [tests/new_messages.txt](tests/new_messages.txt). We wrote them ourselves, so real customers may do worse. The Hindi and Tamil sets are small.
 * A wrong reading does not book anything by itself. The customer sees the exact day and time and has to say yes.
 * The sandbox was down for writes on 26 December. When it came back on 27 December, the live site passed all ten conversations, each checked against the TMS record. The slowest reply took 0.5 seconds.
 * The automated tests use a stand-in for the language model. On 27 December we also sent three English messages that the parser cannot read to the live site, and the model on Groq read all three correctly in under a second. That shows the connection works, not how accurate it is. Live answers in Hindi, Hinglish and Tamil are not tested yet. The model helps only when the parser knows it is unsure, not when the parser is confident and wrong.

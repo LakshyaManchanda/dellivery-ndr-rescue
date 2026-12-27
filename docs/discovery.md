@@ -22,7 +22,7 @@ What the 2,000 events say: not reachable 38%, address issue 23%, asked for later
 | RTO rate, pilot brands | 31% | below 24% | TMS final status, against a control group |
 | Re-attempt success | not known | above 70% | TMS delivery result of slots we booked |
 | Median time to resolve | not measured | under 2 hours | Console |
-| Contacted within 30 minutes | not measured | 95% | Console |
+| Contacted within 30 minutes, for parcels that fail while the service runs | not measured | 95% | Console |
 | Cost per rescued shipment | not known | under ₹10, desk time included | Console |
 | Wrong or double re-attempts | has happened | 0 | Weekly audit: confirmation message against TMS timeline |
 

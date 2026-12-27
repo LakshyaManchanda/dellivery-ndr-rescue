@@ -47,6 +47,8 @@ class Bot:
             rows = [[f"{d['label']}, {s['label']}" for s in d["slots"]] for d in c["days"]]
         elif c["kind"] == "pay":
             rows = [[u["say_online"]], [u["say_cash"]]]
+        elif c["kind"] == "stop_or":
+            rows = [["STOP"], [u["say_nowant"]]]
         elif c["kind"] == "confirm":
             rows = [[u["say_yes_return"]], [u["say_no_return"]]] if c["is_return"] else [[u["say_yes"]], [u["say_no"]]]
         if not rows:

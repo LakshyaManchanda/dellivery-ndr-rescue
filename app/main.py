@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import config, demo, preview, privacy, telegram, voice
-from .service import UNPAID, Conflict, NotFound, Service
+from .service import UNPAID, Conflict, NotFound, Promise, Service
 from .tms import TMSRejected, TMSUnavailable
 
 STATIC = Path(__file__).parent / "static"
@@ -27,6 +27,10 @@ class StartIn(BaseModel):
 
 class TextIn(BaseModel):
     text: str = Field(max_length=4000)
+
+
+class DeskTextIn(TextIn):
+    confirmed: bool = False
 
 
 class LangIn(BaseModel):
@@ -97,6 +101,10 @@ def create_app(service=None, eval_hooks=None, background=True):
     @app.exception_handler(Conflict)
     def _cf(_, e):
         return _error(409, str(e))
+
+    @app.exception_handler(Promise)
+    def _pr(_, e):
+        return _error(409, str(e), promise=True)
 
     @app.exception_handler(TMSUnavailable)
     def _tu(_, e):
@@ -293,11 +301,11 @@ def create_app(service=None, eval_hooks=None, background=True):
         return {"ok": True}
 
     @app.post("/api/ops/conversations/{conv_id}/messages")
-    def desk_message(conv_id: str, body: TextIn, who: str = Depends(ops_write)):
+    def desk_message(conv_id: str, body: DeskTextIn, who: str = Depends(ops_write)):
         if not body.text.strip():
             raise HTTPException(422, "empty message")
         with svc.acting(who):
-            svc.desk_message(conv_id, body.text)
+            svc.desk_message(conv_id, body.text, body.confirmed)
         return {"ok": True}
 
     @app.post("/api/ops/conversations/{conv_id}/dispute")
@@ -345,9 +353,9 @@ def _quietly(fn, *args):
         log.warning("webhook work failed, polling will retry: %s", type(e).__name__)
 
 
-def _error(status, message):
+def _error(status, message, **more):
     from fastapi.responses import JSONResponse
-    return JSONResponse({"error": message}, status_code=status)
+    return JSONResponse({"error": message, **more}, status_code=status)
 
 
 app = create_app()

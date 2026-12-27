@@ -267,7 +267,8 @@ def test_no_reminder_while_a_write_is_waiting():
 def test_outreach_stops_after_the_trial_batch(monkeypatch):
     monkeypatch.setattr(config, "TMS_API_KEY", "k")
     monkeypatch.setattr(config, "OUTREACH_MAX", 2)
-    w = World(MONDAY.replace(hour=11))
+    w = World(MONDAY)
+    w.forward(hours=2)
     for i in range(5):
         w.tms.add(awb=f"A{i}", phone=f"916702152{i}")
     w.svc.poll()

@@ -138,7 +138,8 @@ def test_every_message_and_desk_case_is_paid_for():
 
 def test_uncontacted_parcels_count_as_late(monkeypatch):
     monkeypatch.setattr(config, "TMS_API_KEY", "k")
-    w = World(now=datetime(2026, 12, 22, 9, 40, tzinfo=IST))
+    w = World(now=datetime(2026, 12, 22, 9, 0, tzinfo=IST))
+    w.forward(minutes=40)
     for i in range(4):
         w.tms.add(f"A{i}", phone=f"987650000{i}")
     w.svc.poll()

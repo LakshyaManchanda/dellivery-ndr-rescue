@@ -90,8 +90,9 @@ if(c.kind==='address'){const form=el('form',{onsubmit:e=>{e.preventDefault();con
 // The point goes into the chat as an ordinary Maps link. It is read only on this tap.
 if(navigator.geolocation)out.push(more(btn(u.locate,()=>navigator.geolocation.getCurrentPosition(p=>send(`https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`),()=>$('note').textContent=u.no_location,{enableHighAccuracy:true,timeout:15000}),'link')))}
 if(c.kind==='pay')out.push(el('div',{className:'two'},btn(u.online,()=>send(u.say_online),'btn p'),btn(u.cash,()=>send(u.say_cash))));
+if(c.kind==='stop_or')out.push(el('div',{className:'two'},btn(u.stop,()=>send('STOP')),btn(u.nowant,()=>send(u.say_nowant))));
 if(c.kind==='confirm')out.push(el('p',{className:'sum',textContent:c.summary.charAt(0).toUpperCase()+c.summary.slice(1)}),el('div',{className:'two'},btn(c.is_return?u.yes_return:u.yes,()=>send(c.is_return?u.say_yes_return:u.say_yes),'btn p'),btn(c.is_return?u.no_return:u.no,()=>send(c.is_return?u.say_no_return:u.say_no))));
-if(c.kind&&c.kind!=='confirm'&&c.kind!=='closed')out.push(more(!c.disputed&&v.delivery.id==='open'&&btn(u.nobody,()=>send(u.say_nobody),'link'),c.return&&btn(u.nowant,()=>send(u.say_nowant),'link'),v.status!=='needs_human'&&btn(u.person,()=>send(u.say_person),'link')));
+if(c.kind&&c.kind!=='confirm'&&c.kind!=='closed')out.push(more(!c.disputed&&v.delivery.id==='open'&&btn(u.nobody,()=>send(u.say_nobody),'link'),c.return&&c.kind!=='stop_or'&&btn(u.nowant,()=>send(u.say_nowant),'link'),v.status!=='needs_human'&&btn(u.person,()=>send(u.say_person),'link')));
 $('tray').replaceChildren(...out)}
 
 // The voice call. It rings here, a voice on the device reads the menu, and the customer answers with number keys.

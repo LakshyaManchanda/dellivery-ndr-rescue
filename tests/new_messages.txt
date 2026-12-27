@@ -149,3 +149,85 @@ kal ya parso subah|w
 ok tomorrow 10am|1m
 its a gift, dont open it, wednesday morning|2m
 guard ko de dena kal subah|1m
+bhai msgs bhejna band karo yaar|s
+i dont want to get these whatsapp messages|s
+aur message mat bhejna please|s
+mujhe koi notification nahi chahiye|s
+मुझे मैसेज नहीं चाहिए आपके|s
+इस नंबर पर मैसेज न करें|s
+இந்த மெசேஜ் எல்லாம் வேண்டாம்|s
+enakku message anuppa vendam|s
+stop these texts|s
+kindly do not message on this number|s
+stop your delivery boy from ringing the bell so late|a
+stop bringing it in the afternoon, evening on tuesday is better|1e
+stop calling, i am in a meeting. deliver tomorrow evening|1e
+please stop the delivery, i have changed my mind|r
+stop coming to my office|a
+agle hafte budhvar ko bhej dena|d
+i am free on friday next week|d
+அடுத்த வாரம் புதன்கிழமை மாலை வாங்க|d
+next week kabhi bhi|a
+tuesday morning, not next week|1m
+i am not home tomorrow, papa will collect it in the evening|1e
+kal main office me hu, wife ghar pe hogi, dopahar me bhej do|1a
+मैं कल नहीं रहूंगा, पत्नी घर पर रहेंगी, शाम को आना|1e
+naalaiku naan illa, amma irupaanga, kaalaila vaanga|1m
+my roommate will receive it tomorrow morning|1m
+no one except my grandmother is home tomorrow morning, she can take it|1m
+the payment page is showing an error|d
+gpay se kiya but paisa kat gaya aur order pe unpaid dikha raha hai|d
+पेमेंट नहीं हो रहा है|d
+paid online but link says expired|d
+upi se payment ho nahi raha|d
+பேமெண்ட் பண்ண முடியல|d
+money went from my account but no confirmation|d
+no issues with cash, tuesday evening|1e
+come wednesday, 12 off Residency Road is my place|2?
+20 rupees off milega kya|n
+wednesday ko aana, us din chhutti hai, dopahar|2a
+mujhe parcel chahiye par abhi nahi, budhvar shaam|2e
+i did not get any message from the courier, come tomorrow morning|1m
+message padh liya, kal subah bhej do|1m
+i need it before 12 on tuesday|1m
+parcel nahi chahiye ab|r
+dont send the parcel, i dont need it|r
+can you message me when you reach? tuesday evening|1e
+no messages pls i am in office, tuesday evening ok|1e
+yaar ye msg bar bar kyu bhej rahe ho, mat bhejo|s
+isse zyada message mat karna|s
+i am not interested in receiving messages|s
+messages rok do|s
+मुझे तंग मत करो, मैसेज बंद|s
+மெசேஜ் அனுப்பறத நிறுத்துங்க|s
+message ellam venaam pa|s
+inimel msg panna koodathu|s
+take me off this list|s
+do not contact me|s
+dont ever text me|s
+never message this number again|s
+stop delivering to the wrong house|a
+stop leaving my parcel with the guard, come wednesday morning|2m
+delivery rok do|r
+stop the parcel for now, i am travelling till wednesday|a
+stop sending it back, i want it|a
+ruko, abhi delivery mat karo, budhwar ko shaam ko karo|2e
+don't cancel, just stop calling so early. tuesday afternoon|1a
+thursday next week evening pls|d
+agle hafte ke mangal ko|d
+wait till next week monday|d
+is week budhvar shaam, agle hafte nahi|2e
+i wont be there but my son will be at home, tuesday morning|1m
+tomorrow i am at work, my husband is at home, morning|1m
+kal hum bahar hain, padosi le lenge, subah|1m
+नाळை அம்மா வாங்கிப்பாங்க, மதியம் வாங்க|a
+transaction failed twice|d
+qr scan nahi ho raha|d
+पैसा खाते से कट गया|d
+payment not going through|d
+balance cut ho gaya but no receipt|d
+link kaam nahi kar raha|d
+the link you sent doesn't load|d
+naan pay panninen aana failed nu varudhu|d
+no cash problem, i have cash, tuesday morning|1m
+flat 7 off Hill Road is correct, come tuesday evening|1e

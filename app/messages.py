@@ -40,6 +40,10 @@ _REASON_ANY = {"en": "the delivery could not be completed", "hinglish": "deliver
 
 T = {
 "en": {
+  "ask_stop_or": "Do you want us to stop these messages, or to cancel the order?",
+  "why_address": "Sorry to ask again. The courier needs this to find you. ",
+  "address_help": "No problem. A person from our team will help you with the address. If you find the missing part, you can send it here.",
+  "pay_problem": "Sorry about this. If money has left your account, please do not pay again. A person from our team will check the payment and contact you.",
   "or": " or ", "ask_which": "You mentioned more than one day. Which one suits you: {days}?",
   "refund_unpaid": "You have not paid for this order, so there is nothing to refund. ",
   "away": "We can only book a visit within the next 3 days, so a person from our team will contact you about a later day.",
@@ -108,6 +112,10 @@ T = {
   "ask_online": "Shall we switch the order to online payment, or do you want to pay cash on another day?",
   "and": " and ", "no_landmark": ""},
 "hinglish": {
+  "ask_stop_or": "Aap messages band karwana chahte hain, ya order cancel karna chahte hain?",
+  "why_address": "Dobara poochne ke liye maafi. Courier ko aap tak pahunchne ke liye yeh chahiye. ",
+  "address_help": "Koi baat nahi. Address mein hamari team se koi aapki madad karega. Baaki jaankari mil jaye to yahan bhej sakte hain.",
+  "pay_problem": "Iske liye maafi. Agar paise kat gaye hain to dobara payment mat kijiye. Hamari team payment check karke aapse contact karegi.",
   "or": " ya ", "ask_which": "Aapne ek se zyada din bataye hain. Kaunsa theek rahega: {days}?",
   "refund_unpaid": "Aapne is order ke paise nahi diye hain, isliye refund ki baat nahi banti. ",
   "away": "Hum sirf agle 3 din ke andar visit book kar sakte hain. Baad ke din ke liye hamari team se koi aapse contact karega.",
@@ -176,6 +184,10 @@ T = {
   "ask_online": "Order ko online payment par badal dein, ya aap kisi aur din cash denge?",
   "and": " aur ", "no_landmark": ""},
 "hi": {
+  "ask_stop_or": "आप संदेश बंद करवाना चाहते हैं, या ऑर्डर रद्द करना चाहते हैं?",
+  "why_address": "दोबारा पूछने के लिए माफ़ी। कूरियर को आप तक पहुँचने के लिए यह चाहिए। ",
+  "address_help": "कोई बात नहीं। पते में हमारी टीम से कोई आपकी मदद करेगा। बाकी जानकारी मिल जाए तो यहाँ भेज सकते हैं।",
+  "pay_problem": "इसके लिए माफ़ी। अगर पैसे कट गए हैं तो दोबारा भुगतान मत कीजिए। हमारी टीम भुगतान की जाँच करके आपसे संपर्क करेगी।",
   "or": " या ", "ask_which": "आपने एक से ज़्यादा दिन बताए हैं। कौन सा ठीक रहेगा: {days}?",
   "refund_unpaid": "आपने इस ऑर्डर के पैसे नहीं दिए हैं, इसलिए लौटाने के लिए कोई रकम नहीं है। ",
   "away": "हम केवल अगले 3 दिनों के अंदर विज़िट बुक कर सकते हैं। बाद के दिन के लिए हमारी टीम से कोई आपसे संपर्क करेगा।",
@@ -244,6 +256,10 @@ T = {
   "ask_online": "ऑर्डर को ऑनलाइन भुगतान पर बदल दें, या आप किसी और दिन नकद देंगे?",
   "and": " और ", "no_landmark": ""},
 "ta": {
+  "ask_stop_or": "செய்திகளை நிறுத்த வேண்டுமா, அல்லது ஆர்டரை ரத்து செய்ய வேண்டுமா?",
+  "why_address": "மீண்டும் கேட்பதற்கு மன்னிக்கவும். கூரியர் உங்களை வந்தடைய இது தேவை. ",
+  "address_help": "பரவாயில்லை. முகவரிக்கு எங்கள் குழுவிலிருந்து ஒருவர் உதவுவார். மீதி விவரம் கிடைத்தால் இங்கே அனுப்பலாம்.",
+  "pay_problem": "இதற்கு மன்னிக்கவும். பணம் பிடிக்கப்பட்டிருந்தால் மீண்டும் செலுத்த வேண்டாம். எங்கள் குழு கட்டணத்தைச் சரிபார்த்து உங்களைத் தொடர்பு கொள்ளும்.",
   "or": " அல்லது ", "ask_which": "ஒன்றுக்கு மேற்பட்ட நாட்களைச் சொன்னீர்கள். எது வசதி: {days}?",
   "refund_unpaid": "இந்த ஆர்டருக்கு நீங்கள் இன்னும் பணம் செலுத்தவில்லை, எனவே திருப்பித் தர எதுவும் இல்லை. ",
   "away": "அடுத்த 3 நாட்களுக்குள் மட்டுமே வர பதிவு செய்ய முடியும். பிறகு வரும் நாளுக்கு எங்கள் குழுவிலிருந்து ஒருவர் தொடர்புகொள்வார்.",

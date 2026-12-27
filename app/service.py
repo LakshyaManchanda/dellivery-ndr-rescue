@@ -46,6 +46,10 @@ def _parse(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
 
 
+class Promise(Conflict):
+    """A desk message that seems to promise money. The person has to reword it or confirm it."""
+
+
 class Service:
     def __init__(self, db=None, client_factory=None, reader=None, now=None):
         self.db = db or DB(config.DB_PATH)
@@ -59,6 +63,7 @@ class Service:
         self.actor = threading.local()
         self.stop_event = threading.Event()
         self.poll_state = {"last_poll": None, "last_sweep": None, "error": None}
+        self.db.run("INSERT OR IGNORE INTO meta VALUES('started_at',?)", _iso(self.now()))
 
     # ------------------------------------------------------------ plumbing
     def lock(self, name):
@@ -292,6 +297,8 @@ class Service:
         awaiting = agent.awaiting_fields()
         expect = conv["reason"] == "ADDRESS_ISSUE" or agent.draft.get("address") is not None
         rules = nlu.understand(text, today, awaiting, expect)
+        if agent.s["awaiting"] == "stop_or" and "opt_out" not in rules.intents:
+            rules.intents |= nlu.stop_or_return(text)
         # Address text never leaves the process, and a plain STOP needs no model.
         if rules.address or nlu.has_address(text, awaiting) or nlu.may_hold_address(text) or "opt_out" in rules.intents:
             return rules
@@ -555,11 +562,15 @@ class Service:
                 self.db.update_conv(conv_id, status="resolved" if settled else "active", state=conv["state"])
             self.event(conv, "human_takeover" if on else "returned_to_agent", f"by {self.who()}")
 
-    def desk_message(self, conv_id, text):
+    def desk_message(self, conv_id, text, confirmed=False):
         with self.lock(conv_id):
             conv = self.conv(conv_id)
             if conv["status"] != "human":
                 raise Conflict("take over the conversation first")
+            if nlu.promises_money(text):
+                if not confirmed:
+                    raise Promise("This may read as a promise of money or free delivery, and the brand would have to pay for it.")
+                self.event(conv, "promise_confirmed", f"by {self.who()}")
             self.send(conv, text.strip()[:2000], sender="desk")
 
     def desk_write(self, conv_id, kind, payload):
@@ -734,10 +745,14 @@ class Service:
         # The median customer. If more than half are still open there is no median yet, however fast the others were.
         median = statistics.median_high(solved + [math.inf] * (len(rows) - len(solved))) if rows else math.inf
         half_hour = timedelta(minutes=30)
-        fast = sum(_parse(r["created_at"]) - r["failed_at"] <= half_hour for r in rows)
-        first = [(_parse(r["created_at"]) - r["failed_at"]).total_seconds() / 60 for r in rows]
+        # Nobody could contact a parcel in 30 minutes that failed before this service was running, so those are counted apart.
+        started = _parse(self.db.one("SELECT v FROM meta WHERE k='started_at'")["v"])
+        new = [r for r in rows if r["source"] == "sample" or r["failed_at"] >= started]
+        fast = sum(_parse(r["created_at"]) - r["failed_at"] <= half_hour for r in new)
+        first = [(_parse(r["created_at"]) - r["failed_at"]).total_seconds() / 60 for r in new]
         queue = [_parse(x["attempted_at"]) for x in self.db.all("SELECT attempted_at FROM ndrs WHERE handled=0")]
-        late = sum(now - at > half_hour for at in queue)
+        older = sum(at < started for at in queue)
+        late = sum(at >= started and now - at > half_hour for at in queue)
         sent = self.db.one("SELECT COUNT(*) n FROM messages WHERE sender<>'customer' AND via IS NULL")["n"]
         calls = self.db.all("SELECT conv_id,answered_at FROM calls")
         answered = [c for c in calls if c["answered_at"]]
@@ -763,7 +778,8 @@ class Service:
             "median_minutes_to_resolve": None if median == math.inf else round(median, 1),
             "median_minutes_resolved_only": round(statistics.median(solved), 1) if solved else None,
             "resolved_within_2h_pct": pct(sum(m <= 120 for m in solved), len(rows)),
-            "contacted_within_30_min_pct": pct(fast, len(rows) + late),
+            "contacted_within_30_min_pct": pct(fast, len(new) + late), "timed_cases": len(new) + late, "timed_samples": sum(r["source"] == "sample" for r in new),
+            "older_contacted": len(rows) - len(new), "older_waiting": older, "started_at": _iso(started),
             "median_minutes_to_contact": round(statistics.median(first), 1) if first else None,
             "unpaid": self.db.one(f"SELECT COUNT(*) n FROM conversations c WHERE {UNPAID}", *self.unpaid_args())["n"],
             "cost_inr": round(total, 2), "cost_parts": {k: round(v, 2) for k, v in cost.items()}, "desk_cases": len(with_desk),
