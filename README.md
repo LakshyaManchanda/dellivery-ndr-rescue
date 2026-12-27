@@ -262,7 +262,7 @@ Results on 26 and 27 December 2026, with the rule-based parser only:
 | Hindi | 23 of 23 |
 | Tamil, in Tamil or English letters | 24 of 25 |
 | 112 earlier new messages with typos, short forms and complaints | About 86 correct at first try (77%), judged by hand |
-| Automated tests | 1,382 of 1,382 passed |
+| Automated tests | 1,457 of 1,457 passed |
 | The 300 sample conversations, as a regression check | 300 of 300, no double writes |
 | The same with 15% errors and 30% lost replies | 300 of 300, no double writes |
 | Real sandbox, through the live site | 10 of 10 on 27 December |

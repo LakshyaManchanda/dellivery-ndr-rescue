@@ -71,13 +71,16 @@ class Agent:
         return self.turn
 
     def open_days(self):
+        """The days we can offer. If the customer turned all of them down, all of them, so a question still has an answer."""
+        return self.free_days() or self.free_days(turned_down=True)
+
+    def free_days(self, turned_down=False):
         out = []
         for i in range(4):
             d = self.today + timedelta(days=i)
             if d.weekday() != 6 and (i or self.now.hour <= SAME_DAY_CUTOFF["evening"]):
                 out.append(d)
-        out = [d for d in out if d.isoformat() not in self.s.get("avoid", [])] or out
-        return out
+        return [d for d in out if turned_down or d.isoformat() not in self.s.get("avoid", [])]
 
     def days(self):
         return ", ".join(day(d, self.lang) for d in self.open_days())
@@ -608,6 +611,10 @@ class Agent:
                 return self.reply(prefix + self.ask_address())
         problem = self.s.pop("date_problem", None)
         r = d.get("reattempt")
+        if r is not None and not r.get("date") and p.avoid and not self.free_days():
+            self.s["awaiting"] = "slot"  # "busy Monday to Wednesday": offering those days again would not help
+            self.turn.status, self.turn.note = "needs_human", "customer wants a day we cannot book yet"
+            return self.reply(prefix + self.t("away"))
         if problem:
             self.s["awaiting"] = "slot"
             self.s["far"] = self.s.get("far", 0) + (problem == "bad_far")

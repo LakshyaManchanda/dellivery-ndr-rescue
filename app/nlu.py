@@ -242,9 +242,17 @@ _GOING_OUT = re.compile(
     r"|\b(?:bahar|baahar) (?:ja\w*|rah\w*)(?: (?:hai|hain|hu|hoon|hun|rah\w*|pad\w*))*|बाहर (?:जा|रह)\S*(?: (?:है|हूँ|हूं|हैं|रहा|रही|रहे|पड़\S*))*|வெளியே (?:போக|போற|போறேன்|செல்ல)\S*(?: (?:வேண்டும்|வேணும்))?", re.I)
 # "I'm busy tomorrow", "please skip tomorrow", "kal meeting hai": something else fills that day.
 _TIED_UP = re.compile(
-    r"(?<!not )(?<!n't )(?<!never )\b(?:(?:very |quite |really |too |fully |a bit |super |all )*(?:busy|occupied|tied up|unavailable)|(?:stuck|held up)(?: (?:at|in|with) (?:my |the |a )?\w+)?|(?:have|has|got|having|in|at) (?:a |an |my |some |the |back to back |\w+'?s |important |office )*(?:meetings?|appointments?|interview|exams?|function|wedding|surgery)"
-    r"|leaving (?:town|the city|for (?!home\b)\w+)|(?:please |pls |plz )?skip|something (?:has |have |else )?(?:came|come) up|plans? (?:have |has |got )?changed|(?:never ?mind|forget)|vara(?:a)? ?vend[a]+m?|varaa?dh?ee?nga|(?:busy|meeting|appointment|exam|kaam|function|shaadi|shadi) (?:hu|hoon|hun|hai|hain|rahu\w*|rahen\w*|rahega|hoga))\b(?: (?:all day|whole day|the whole day|hu|hoon|hun|hai|hain|rahu\w*|rahen\w*|hoga|with \w+)\b)*"
-    r"|(?:व्यस्त|बिज़ी|बिजी|मीटिंग)(?: (?:में|हूँ|हूं|है|हैं|रहूँगा|रहूंगा|रहूँगी|रहूंगी|रहेंगे|होगी))*|(?:வர|அனுப்ப|கொண்டு ?வர) ?வேண்டாம்|(?:வரா|அனுப்பா)தீ\S*|(?:பிஸி|மீட்டிங்)\S*(?: (?:இருக்கு|இருக்கிறது|இருப்பேன்|இருக்கேன்))?|\bbusy(?:ya|yaa)? (?:iruk\w*|irup\w*)", re.I)
+    r"(?<!not )(?<!n't )(?<!never )(?<!no longer )\b(?:(?:very |quite |really |too |fully |a bit |super |all )*(?:busy|occupied|tied up|unavailable)|(?:stuck|held up)(?: (?:at|in|with) (?:my |the |a )?\w+)?|(?:have|has|got|having|in|at) (?:a |an |my |some |the |back to back |\w+'?s |important |office )*(?:meetings?|appointments?|interview|exams?|function|wedding|surgery)"
+    r"|leaving (?:town|the city|for (?!home\b)\w+)|there(?:'s| is| will be|'ll be) (?:nobody|no one)|something (?:has |have |else )?(?:came|come) up|plans? (?:have |has |got )?changed|(?:never ?mind|forget)|(?:busy|meeting|appointment|exam|kaam|function|shaadi|shadi) (?:hu|hoon|hun|hai|hain|rahu\w*|rahen\w*|rahega|hoga))\b(?: (?:all day|whole day|the whole day|hu|hoon|hun|hai|hain|rahu\w*|rahen\w*|hoga|with \w+)\b)*"
+    r"|(?:व्यस्त|बिज़ी|बिजी|मीटिंग)(?: (?:में|हूँ|हूं|है|हैं|रहूँगा|रहूंगा|रहूँगी|रहूंगी|रहेंगे|होगी))*|(?:பிஸி|மீட்டிங்)\S*(?: (?:இருக்கு|இருக்கிறது|இருப்பேன்|இருக்கேன்))?|\bbusy(?:ya|yaa)? (?:iruk\w*|irup\w*)", re.I)
+# "Do not deliver tomorrow", "please skip tomorrow", "kal delivery mat karna": they ask us not to come. A day or a time has
+# to follow, or the message to end, so that "don't send the same boy tomorrow" says nothing about the day.
+_DO_NOT_COME = re.compile(
+    r"(?<!you )(?<!they )\b(?:do not|don'?t|never) (?:come|deliver|send|bring)(?: (?:it|this|that|them|me|us|any ?one|any ?body|some ?one|(?:(?:the|my|this|your|any) )?(?:delivery|orders?|parcels?|packages?|products?|items?|courier)))*(?: (?:over|here|again|to me|home))?"
+    r"(?=\s*(?:$|[^\w\s]|(?:(?:on|in|at|by|for|during) )?(?:(?:the|this|coming|next) )*(?:today|tonight|(?:day after )?tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:mon|tue|wed|thu|fri|sat|sun)\b|morning|afternoon|evening|night|\d|kal\b|parso|please|pls|plz)))"
+    r"|\b(?:(?:please |pls |plz )?skip|vara(?:a)? ?vend[a]+m?|varaa?dh?ee?nga|(?:delivery|deliver|order|parcel) (?:mat|na) (?:kar\w*|kij\w*|bhej\w*|la(?:na|o|iye|iyega)))\b"
+    r"|(?:डिलीवरी|डिलीवर|ऑर्डर|पार्सल) (?:मत|न) (?:कर|कीज|भेज|ला)\S*|(?:வர|அனுப்ப|கொண்டு ?வர|டெலிவரி செய்ய) ?வேண்டாம்|(?:வரா|அனுப்பா|செய்யா)தீ\S*", re.I)
+_FILLED = (_TIED_UP, _DO_NOT_COME)
 _BESIDE = r"(?:\s|\b(?:on|in|at|for|the|this|coming|or|and|either|ko|ya|aur|bhi|too|itself)\b|को|या|और|अलग|அன்று|அல்லது)*"
 
 
@@ -252,16 +260,16 @@ def _turned_down(text, hits):
     """[(start, end, days)]: each stretch that says no to a day or a time, with the hits it rules out."""
     out = []
     for a, b in _clauses(text):
-        for pattern in (_CANNOT, _GOING_OUT, _TIED_UP):
+        for pattern in (_CANNOT, _GOING_OUT, *_FILLED):
             m = pattern.search(text, a, b)
             if not m or pattern is not _CANNOT and _AFTER_HOURS.search(text[a:b]):
                 continue
-            if pattern is _TIED_UP and (_CLOCK.search(text, a, b) or _someone_home(text)):
+            if pattern in _FILLED and (_CLOCK.search(text, a, b) or _someone_home(text)):
                 continue  # "meeting at 11 tomorrow, come after that", "I'm busy tomorrow but my wife will be home"
             words = sorted([(h[0], h[1], h) for h in hits if a <= h[0] < b]
                            + [(x.start(), x.end(), None) for p in _SLOTS.values() for x in p.finditer(text, a, b)])
             start, end, days = m.start(), m.end(), []
-            named_first = pattern is _TIED_UP and any(h and e <= start for _, e, h in words)  # "kal exam hai parso bhejna"
+            named_first = pattern in _FILLED and any(h and e <= start for _, e, h in words)  # "kal exam hai parso bhejna"
             for s, e, h in () if named_first else words:  # what follows at once: "tomorrow morning or Tuesday"
                 if s >= end and re.fullmatch(_BESIDE, text[end:s], re.I):
                     end = e
@@ -358,6 +366,24 @@ _AWAY = re.compile(r"(?<![a-z])(?:out of (?:station|town)|away|travel\w*|not (?:
 _UNTIL_BEFORE, _UNTIL_AFTER = re.compile(r"(?:\btill|\buntil|\bupto|\bup to)\s*(?:the\s*)?$", re.I), re.compile(r"^\s*(?:tak(?![a-z])|तक|வரை)", re.I)
 
 
+_THROUGH = re.compile(r"\s*(?:to|till|until|through|thru|se|से|-|–)\s*(?:the )?", re.I)
+_PART = re.compile(r"[,.;!?\n]|(?<![a-z])(?:but|and|lekin|magar)(?![a-z])|लेकिन|ஆனால்", re.I)
+
+
+def _busy_range(text, hits):
+    """"Busy Monday to Wednesday": the first and the last day, or None. "To" is also Hindi for "then", so this looks
+    before the message is split there, and leaves "busy Monday to Wednesday aana" alone."""
+    for one, two in zip(hits, hits[1:]):
+        if not _THROUGH.fullmatch(text[one[1]:two[0]]):
+            continue
+        start = max((m.end() for m in _PART.finditer(text, 0, one[0])), default=0)
+        end = next((m.start() for m in _PART.finditer(text, two[1])), len(text))
+        for pattern in (_TIED_UP, _GOING_OUT, _CANNOT, _ABSENT, _AWAY, _DO_NOT_COME):
+            m = pattern.search(text, start, end)
+            if m and not _SUITS.search(text[start:m.start()] + " | " + text[m.end():end]):
+                return one, two
+
+
 def read_dates(text, today, spans=None):
     """(days that suit, days that do not). `spans` collects where each kind stands in the text."""
     hits, taken, away = [], [], []
@@ -400,6 +426,14 @@ def read_dates(text, today, spans=None):
         for m in pattern.finditer(text):
             ahead = (i - today.weekday()) % 7 or 7 * bool(_NEXT.search(text[:m.start()]))
             add(m.start(), m.end(), today + timedelta(days=ahead % 7 + 7 if _a_week_on(text, m) else ahead))
+    refused = []
+    through = _busy_range(text, sorted(hits))
+    if through:
+        first, last = through[0][2], through[1][2]
+        last += timedelta(days=7 * (last < first))
+        away += [first + timedelta(days=i) for i in range(min((last - first).days, 14) + 1)]
+        refused += through
+        hits = [h for h in hits if h not in through]
     if _AWAY.search(text):  # "I am out of station till Friday" offers no day up to Friday
         for h in list(hits):
             if _UNTIL_BEFORE.search(text[:h[0]][-14:]) or _UNTIL_AFTER.search(text[h[1]:][:8]):
@@ -409,7 +443,6 @@ def read_dates(text, today, spans=None):
         if _ABSENT.search(text[a:b]):
             out = [h for h in hits if a <= h[0] < b]
             hits, away = [h for h in hits if h not in out], away + [h[2] for h in out]
-    refused = []
     for _, _, days in _turned_down(text, hits):
         refused += days
         hits, away = [h for h in hits if h not in days], away + [h[2] for h in days]
@@ -580,7 +613,10 @@ _SUM = r"(?:(?:rs\.?|₹|inr) ?\d[\d,]*|\d[\d,]* ?(?:rs|rupees?|rupaye|rupay|rup
 _PRICE_WORD = r"(?:price|amount|cost|bill|charges?|fees?|total|rate|daam)"
 _PROMISE = re.compile(
     r"(?:\bnot|n'?t|\bnever|\bwithout|\bnothing)(?: be| being| get| getting| going to be| going to)?(?: any)? charg(?!\w* (?:your |the )?(?:phone|mobile|battery))\w*|\b(?:no|zero|without)(?: \w+){0,2} (?:charges?|fees?|cost)\b"
-    r"|(?:\bnot|n'?t|\bno need) (?:have |need )?to pay (?:anything|any|extra|more|a |for|the delivery|delivery)"
+    r"|(?:\bnot|n'?t|\bno need) (?:have |need )?to pay(?: (?:anything|any|extra|more|a |for|the delivery|delivery)|(?=\s*(?:$|[.,;!])))|\bpay(?:ing)? nothing\b|\bnothing to pay\b"
+    r"|\bknock\w* off (?:\w+ ){0,3}(?:rs\.? ?|₹ ?|inr ?)?\d|\bknock\w* (?:rs\.? ?|₹ ?|inr ?)?\d+ ?(?:\w+ )?off\b"
+    r"|\d+ ?(?:rs|rupaye|rupay|rupees?)? ?ki jagah (?:sirf |bas )?(?:rs\.? ?|₹ ?)?\d+ ?(?:rs|rupaye|rupay|rupees?)? ?(?:de\w*|do|di\w*|pay)\b|\d+ ?(?:रुपये|रुपए|रु)? ?की जगह (?:सिर्फ |केवल )?₹? ?\d+ ?(?:रुपये|रुपए|रु)? ?(?:दे|दी)"
+    r"|\bkuch (?:bhi )?(?:nahi|nahin|nhi) (?:dena|dijiye)\b"
     rf"|\b(?:reduc|lower|cut|drop|decreas)\w* (?:the |your |its |this |delivery )*{_PRICE_WORD}\b|\breduc\w* (?:it )?(?:by )?{_SUM}|\b{_PRICE_WORD} (?:kam|less|lower)\b|\bless {_PRICE_WORD}\b"
     rf"|{_SUM} (?:\w+ )?(?:{_OFF_ROAD}|kam\b(?! se)|less\b|wapas|wapis|back\b|return)|(?<![\w/])\d+ (?:{_OFF_ROAD}\b|kam\b(?! se)|wap[ai]s(?! (?:aa|bhej|bata|call|ja)))"
     rf"|\b(?:pay|give|paying|de|dena|dijiye) (?:only |just |sirf |bas )+(?:(?:the )?(?:half|aadha|adha)|(?:rs\.? ?|₹ ?|inr ?)?\d)|\b(?:only|just|sirf|bas) (?:pay |have to pay |need to pay |give )?(?:half|aadha|adha|(?:pay|give) (?:rs\.? ?|₹ ?|inr ?)?\d)"
@@ -595,7 +631,7 @@ _PROMISE = re.compile(
 def promises_money(text, amount=None):
     text = normalise(text)
     if amount:  # "please pay only ₹399" names the price of the order, so it gives nothing away
-        text = re.sub(rf"\b(?:only|just|sirf|bas)\s+(?:pay\s+)?(?=(?:rs\.?|₹|inr)?\s?{re.escape(str(amount))}(?!\d))", " ", text, flags=re.I)
+        text = re.sub(rf"\b(?:only|just|sirf|bas|सिर्फ|केवल)\s+(?:pay\s+)?(?=(?:rs\.?|₹|inr)?\s?{re.escape(str(amount))}(?!\d))", " ", text, flags=re.I)
     return bool(_PROMISE.search(text))
 
 
@@ -1220,7 +1256,8 @@ def understand(text, today, awaiting=(), expect_address=False):
     if stopped_days:
         p.avoid = sorted({*p.avoid, *stopped_days} - set(p.dates))
     p.slot, p.too_far = find_slot(dated, spans), bool(_FAR.search(dated))
-    if p.leave and not p.dates and len(p.avoid) == 1 and _BUSY_ALONE.search(dated):
+    if p.leave and not p.dates and len(p.avoid) == 1 and not _DO_NOT_COME.search(dated) \
+            and any(x.search(dated) for x in (_BUSY_ALONE, _TIED_UP, _GOING_OUT, _CANNOT, _ABSENT)):
         p.dates, p.avoid = p.avoid, []  # "I am out tomorrow, give it to the guard" still means tomorrow
     if not p.dates and not p.too_far and len(p.avoid) == 1 and _someone_home(dated):
         p.dates, p.avoid = p.avoid, []  # "I won't be there tomorrow but my mother will"
